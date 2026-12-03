@@ -114,4 +114,111 @@ mod tests {
         assert!(parse(&format!("<!DOCTYPE profile>{}", xml()), "123").is_err());
         assert!(parse(&"x".repeat(LIMIT + 1), "123").is_err());
     }
+
+    mod proptests {
+        use super::*;
+        use proptest::prelude::*;
+
+        const ALLOWED_HOSTS: [&str; 5] = [
+            "avatars.steamstatic.com",
+            "avatars.fastly.steamstatic.com",
+            "avatars.akamai.steamstatic.com",
+            "avatars.cloudflare.steamstatic.com",
+            "avatars.steamcommunity.com",
+        ];
+
+        fn avatar_candidate() -> impl Strategy<Value = (String, bool, bool)> {
+            let scheme = prop_oneof![
+                Just(("https", true)),
+                Just(("http", false)),
+                Just(("ftp", false)),
+                Just(("javascript", false)),
+            ];
+            let userinfo = prop_oneof![
+                Just(("", true)),
+                Just(("user@", false)),
+                Just(("user:pass@", false)),
+            ];
+            let host = prop_oneof![
+                Just(("avatars.steamstatic.com", true)),
+                Just(("avatars.fastly.steamstatic.com", true)),
+                Just(("avatars.akamai.steamstatic.com", true)),
+                Just(("avatars.cloudflare.steamstatic.com", true)),
+                Just(("avatars.steamcommunity.com", true)),
+                Just(("avatars.steamstatic.com.evil.invalid", false)),
+                Just(("evil.avatars.steamstatic.com", false)),
+                Just(("steamstatic.com", false)),
+                Just(("127.0.0.1", false)),
+                Just(("localhost", false)),
+                Just(("example.invalid", false)),
+            ];
+            let port = prop_oneof![
+                Just(("", true)),
+                Just((":8080", false)),
+                Just((":8443", false)),
+            ];
+            let path = prop_oneof![
+                Just("/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_full.jpg"),
+                Just("/avatars.steamstatic.com/avatar.jpg"),
+                Just(""),
+            ];
+            (scheme, userinfo, host, port, path).prop_map(
+                |((scheme, s_ok), (user, u_ok), (host, h_ok), (port, p_ok), path)| {
+                    let url = format!("{scheme}://{user}{host}{port}{path}");
+                    let valid = s_ok && u_ok && h_ok && p_ok && ALLOWED_HOSTS.contains(&host);
+                    (url, valid, false)
+                },
+            )
+        }
+
+        proptest! {
+            #![proptest_config(ProptestConfig::with_cases(256))]
+
+            #[test]
+            fn avatar_allowlist_and_fixture_validation(
+                case in prop_oneof![
+                    avatar_candidate(),
+                    Just((String::new(), false, true)),
+                ]
+            ) {
+                let (url, valid_live, valid_fixture_only) = case;
+                let value = json!({
+                    "accountId": "123",
+                    "name": "Synthetic Player",
+                    "avatar": url,
+                    "source": "Steam Community",
+                    "fetchedAt": "2026-10-23T20:00:00.000Z",
+                });
+                prop_assert_eq!(validate(&value, "123"), valid_live);
+                prop_assert_eq!(validate_fixture(&value, "123"), valid_live || valid_fixture_only);
+            }
+
+            #[test]
+            fn parse_rejects_mismatched_steam_id_and_xml_directives(
+                req_id in 1u64..=999_999,
+                delta in 1u64..=10_000,
+                directive in prop_oneof![
+                    Just("<!DOCTYPE profile>"),
+                    Just("<!ENTITY x \"y\">"),
+                ],
+                extra_len in 1usize..=4096,
+            ) {
+                let xml_id = req_id + delta;
+                let steam64_mismatch = xml_id + 76561197960265728;
+                let mismatch_xml = format!(
+                    "<profile><steamID64>{steam64_mismatch}</steamID64><steamID>Player</steamID><avatarFull>https://avatars.steamstatic.com/a_full.jpg</avatarFull></profile>"
+                );
+                prop_assert!(parse(&mismatch_xml, &req_id.to_string()).is_err());
+
+                let steam64_match = req_id + 76561197960265728;
+                let injected_xml = format!(
+                    "{directive}<profile><steamID64>{steam64_match}</steamID64><steamID>Player</steamID><avatarFull>https://avatars.steamstatic.com/a_full.jpg</avatarFull></profile>"
+                );
+                prop_assert!(parse(&injected_xml, &req_id.to_string()).is_err());
+
+                let oversized = "x".repeat(LIMIT + extra_len);
+                prop_assert!(parse(&oversized, &req_id.to_string()).is_err());
+            }
+        }
+    }
 }

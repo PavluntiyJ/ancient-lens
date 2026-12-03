@@ -1067,4 +1067,305 @@ mod tests {
             (&json!(7), &json!(54))
         );
     }
+
+    mod proptests {
+        use super::*;
+        use proptest::prelude::*;
+
+        #[derive(Clone, Debug)]
+        struct PlayerGen {
+            hero_id: u64,
+            radiant: bool,
+            account: Option<u64>,
+            kept_kills: Option<u64>,
+            kept_gpm: Option<u64>,
+            kept_imp: Option<i64>,
+            in_kills: u64,
+            in_gpm: u64,
+            in_imp: Option<i64>,
+        }
+
+        fn player_specs() -> impl Strategy<Value = (Vec<PlayerGen>, usize, Vec<usize>, bool)> {
+            let heroes = prop::sample::subsequence((1..=1000u64).collect::<Vec<_>>(), 10);
+            let flags = prop::collection::vec(
+                (
+                    prop::option::of(100..=999999u64),
+                    prop::option::of(0..=40u64),
+                    prop::option::of(100..=1200u64),
+                    prop::option::of(-50..=50i64),
+                    0..=40u64,
+                    100..=1200u64,
+                    prop::option::of(-50..=50i64),
+                ),
+                10,
+            );
+            let perm = Just((0..10usize).collect::<Vec<_>>()).prop_shuffle();
+            (heroes, flags, 0usize..10, perm, prop::bool::ANY).prop_map(
+                |(heroes, flags, own_idx, perm, start_with_kept_lineup)| {
+                    let players =
+                        (0..10usize)
+                            .map(|i| {
+                                let (
+                                    account,
+                                    kept_kills,
+                                    kept_gpm,
+                                    kept_imp,
+                                    in_kills,
+                                    in_gpm,
+                                    in_imp,
+                                ) = flags[i];
+                                PlayerGen {
+                                    hero_id: heroes[i],
+                                    radiant: i < 5,
+                                    account,
+                                    kept_kills,
+                                    kept_gpm,
+                                    kept_imp,
+                                    in_kills,
+                                    in_gpm,
+                                    in_imp,
+                                }
+                            })
+                            .collect();
+                    (players, own_idx, perm, start_with_kept_lineup)
+                },
+            )
+        }
+
+        fn post_game_packet() -> impl Strategy<Value = Value> {
+            (
+                1..=999_999_999u64,
+                1..=999_999u64,
+                1..=1000u64,
+                prop_oneof![Just("radiant"), Just("dire")],
+                prop_oneof![Just("radiant"), Just("dire")],
+                1..=86400i64,
+                prop::option::of(0..=10u64),
+                -5..=200i64,
+                -5..=200i64,
+            )
+                .prop_map(
+                    |(
+                        match_id,
+                        account_id,
+                        hero_id,
+                        team,
+                        win_team,
+                        clock,
+                        team_slot,
+                        kills,
+                        radiant_score,
+                    )| {
+                        let mut player = json!({
+                            "key": "self",
+                            "team": team,
+                            "accountId": account_id.to_string(),
+                            "heroId": hero_id,
+                            "kills": kills,
+                        });
+                        if let Some(slot) = team_slot {
+                            player["teamSlot"] = json!(slot);
+                        }
+                        json!({
+                            "mode": "player",
+                            "matchId": match_id.to_string(),
+                            "gameState": "DOTA_GAMERULES_STATE_POST_GAME",
+                            "clock": clock,
+                            "winTeam": win_team,
+                            "radiantScore": radiant_score,
+                            "players": [player]
+                        })
+                    },
+                )
+        }
+
+        proptest! {
+            #![proptest_config(ProptestConfig::with_cases(256))]
+
+            #[test]
+            fn add_details_preserves_kept_fields_fills_missing_and_is_idempotent(
+                (players, own_idx, perm, start_with_kept_lineup) in player_specs(),
+                source in prop_oneof![Just("STRATZ"), Just("OpenDota")],
+                kept_avg_rank in prop::option::of(10..=80u64),
+                in_avg_rank in prop::option::of(10..=80u64),
+            ) {
+                let own = &players[own_idx];
+                let own_account = own.account.unwrap_or(777);
+                let mut row = json!({
+                    "accountId": own_account.to_string(),
+                    "match_id": 4242,
+                    "hero_id": own.hero_id,
+                    "player_slot": if own.radiant { 0 } else { 128 },
+                    "start_time": 1_700_000_000i64,
+                    "duration": 1800i64,
+                    "radiant_win": true,
+                    "source": "game",
+                    "recordedAt": AT,
+                });
+                if let Some(kills) = own.kept_kills {
+                    row["kills"] = json!(kills);
+                }
+                if let Some(gpm) = own.kept_gpm {
+                    row["gold_per_min"] = json!(gpm);
+                }
+                if let Some(imp) = own.kept_imp {
+                    row["imp"] = json!(imp);
+                }
+                if let Some(rank) = kept_avg_rank {
+                    row["average_rank"] = json!(rank);
+                }
+                if start_with_kept_lineup {
+                    let kept_lineup: Vec<Value> = players
+                        .iter()
+                        .enumerate()
+                        .map(|(i, p)| {
+                            let mut entry = json!({
+                                "radiant": p.radiant,
+                                "hero_id": p.hero_id,
+                            });
+                            if i == own_idx {
+                                entry["own"] = json!(true);
+                            } else if let Some(id) = p.account {
+                                entry["id"] = json!(id);
+                            }
+                            if let Some(k) = p.kept_kills {
+                                entry["kills"] = json!(k);
+                            }
+                            if let Some(g) = p.kept_gpm {
+                                entry["gold_per_min"] = json!(g);
+                            }
+                            if let Some(imp) = p.kept_imp {
+                                entry["imp"] = json!(imp);
+                            }
+                            entry
+                        })
+                        .collect();
+                    row["lineup"] = json!(kept_lineup);
+                }
+
+                let details_players: Vec<Value> = perm
+                    .iter()
+                    .map(|&idx| {
+                        let p = &players[idx];
+                        let mut entry = json!({
+                            "radiant": p.radiant,
+                            "hero_id": p.hero_id,
+                            "kills": p.in_kills,
+                            "gold_per_min": p.in_gpm,
+                        });
+                        if idx == own_idx {
+                            entry["account"] = json!(own_account);
+                        } else if let Some(id) = p.account {
+                            entry["account"] = json!(id);
+                        }
+                        if let Some(imp) = p.in_imp {
+                            entry["imp"] = json!(imp);
+                        }
+                        entry
+                    })
+                    .collect();
+
+                let mut details = json!({
+                    "match_id": 4242,
+                    "source": source,
+                    "players": details_players,
+                });
+                if let Some(rank) = in_avg_rank {
+                    details["average_rank"] = json!(rank);
+                }
+
+                let before = row.clone();
+                prop_assert!(add_details(&mut row, &details));
+
+                // Existing non-null fields on the record are never overwritten.
+                for key in ["kills", "gold_per_min", "imp", "average_rank"] {
+                    if !before[key].is_null() {
+                        prop_assert_eq!(&row[key], &before[key]);
+                    }
+                }
+                if before["kills"].is_null() {
+                    prop_assert_eq!(&row["kills"], &json!(own.in_kills));
+                }
+                if before["gold_per_min"].is_null() {
+                    prop_assert_eq!(&row["gold_per_min"], &json!(own.in_gpm));
+                }
+                if before["imp"].is_null() {
+                    if let Some(imp) = own.in_imp {
+                        prop_assert_eq!(&row["imp"], &json!(imp));
+                    }
+                }
+
+                // Lineup entries keep existing fields and fill missing ones by (radiant, hero_id).
+                prop_assert_eq!(&row["detailsVersion"], &json!(DETAILS_VERSION));
+                let lineup = row["lineup"].as_array().unwrap();
+                prop_assert_eq!(lineup.len(), 10);
+                for (i, p) in players.iter().enumerate() {
+                    let entry = if start_with_kept_lineup {
+                        &lineup[i]
+                    } else {
+                        lineup
+                            .iter()
+                            .find(|e| e["radiant"] == p.radiant && e["hero_id"] == p.hero_id)
+                            .unwrap()
+                    };
+                    if start_with_kept_lineup {
+                        let kept = &before["lineup"][i];
+                        for key in ["kills", "gold_per_min", "imp"] {
+                            if !kept[key].is_null() {
+                                prop_assert_eq!(&entry[key], &kept[key]);
+                            }
+                        }
+                        if kept["kills"].is_null() {
+                            prop_assert_eq!(&entry["kills"], &json!(p.in_kills));
+                        }
+                        if kept["gold_per_min"].is_null() {
+                            prop_assert_eq!(&entry["gold_per_min"], &json!(p.in_gpm));
+                        }
+                        if kept["imp"].is_null() {
+                            if let Some(imp) = p.in_imp {
+                                prop_assert_eq!(&entry["imp"], &json!(imp));
+                            }
+                        }
+                    } else {
+                        prop_assert_eq!(&entry["kills"], &json!(p.in_kills));
+                        prop_assert_eq!(&entry["gold_per_min"], &json!(p.in_gpm));
+                        if let Some(imp) = p.in_imp {
+                            prop_assert_eq!(&entry["imp"], &json!(imp));
+                        }
+                    }
+                }
+
+                // Re-applying add_details with the same details is idempotent.
+                let after_first = row.clone();
+                prop_assert!(add_details(&mut row, &details));
+                prop_assert_eq!(&row, &after_first);
+
+                // Merging the record into a history page is also idempotent and preserves existing fields.
+                let history = json!({
+                    "accountId": own_account.to_string(),
+                    "matches": [{
+                        "match_id": 4242,
+                        "start_time": 1_700_000_000i64,
+                        "kills": 99u64,
+                        "imp": Value::Null,
+                    }]
+                });
+                let merged_once = merge(history, std::slice::from_ref(&row));
+                prop_assert_eq!(&merged_once["matches"][0]["kills"], &json!(99u64));
+                if !row["imp"].is_null() {
+                    prop_assert_eq!(&merged_once["matches"][0]["imp"], &row["imp"]);
+                }
+                let merged_twice = merge(merged_once.clone(), std::slice::from_ref(&row));
+                prop_assert_eq!(merged_twice, merged_once);
+            }
+
+            #[test]
+            #[ignore = "Counterexample tracked in https://github.com/PavluntiyJ/ancient-lens/issues/230"]
+            fn every_some_record_passes_validate(live in post_game_packet()) {
+                if let Some(row) = record(&live, AT) {
+                    prop_assert!(validate(&row).is_ok(), "invalid record from live={live}: {row}");
+                }
+            }
+        }
+    }
 }

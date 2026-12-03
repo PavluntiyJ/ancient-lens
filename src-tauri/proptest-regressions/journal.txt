@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc d8e3d9594e57f9c1bf0bc663a96d3a96675bc32a195b7ab2181e6b7270fbc470 # shrinks to live = Object {"clock": Number(1), "gameState": String("DOTA_GAMERULES_STATE_POST_GAME"), "matchId": String("1"), "mode": String("player"), "players": Array [Object {"accountId": String("1"), "heroId": Number(1), "key": String("self"), "kills": Number(0), "team": String("radiant"), "teamSlot": Number(5)}], "radiantScore": Number(0), "winTeam": String("radiant")}
