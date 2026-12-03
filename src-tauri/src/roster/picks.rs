@@ -664,4 +664,160 @@ mod tests {
         assert_eq!(incomplete("phase"), "incomplete");
         assert_eq!(tag("retrying", "unused"), "retrying");
     }
+
+    mod proptests {
+        use super::*;
+        use proptest::prelude::*;
+        use std::collections::BTreeSet;
+
+        #[derive(Debug)]
+        struct DraftCase {
+            snapshot: Snapshot,
+            local_team: u8,
+            phase_name: &'static str,
+            phase_num: u32,
+            own_hero: Option<u32>,
+            expected_lanes: Vec<(u32, u8, u8)>,
+        }
+
+        fn draft_case() -> impl Strategy<Value = DraftCase> {
+            let phase = prop_oneof![
+                Just(("DOTA_GAMERULES_STATE_WAIT_FOR_PLAYERS_TO_LOAD", 1u32)),
+                Just(("DOTA_GAMERULES_STATE_HERO_SELECTION", 2u32)),
+                Just(("DOTA_GAMERULES_STATE_STRATEGY_TIME", 3u32)),
+                Just(("DOTA_GAMERULES_STATE_PRE_GAME", 4u32)),
+                Just(("DOTA_GAMERULES_STATE_GAME_IN_PROGRESS", 5u32)),
+                Just(("DOTA_GAMERULES_STATE_TEAM_SHOWCASE", 8u32)),
+            ];
+            let slots = prop::sample::subsequence((0..64u32).collect::<Vec<_>>(), 10);
+            let heroes = prop::sample::subsequence((1..=1000u32).collect::<Vec<_>>(), 34);
+            let lane_flags = prop::collection::vec(prop::option::of(1u8..=31u8), 10);
+            let ban_count = 0usize..=MAX_BANS;
+            let local_team = prop_oneof![Just(2u8), Just(3u8)];
+            let own_pick_idx = 0usize..5;
+            let include_own_hero = prop::bool::ANY;
+
+            (
+                phase,
+                slots,
+                heroes,
+                lane_flags,
+                ban_count,
+                local_team,
+                own_pick_idx,
+                include_own_hero,
+            )
+                .prop_map(
+                    |(
+                        (phase_name, phase_num),
+                        slots,
+                        heroes,
+                        lane_flags,
+                        ban_count,
+                        local_team,
+                        own_pick_idx,
+                        include_own_hero,
+                    )| {
+                        let mut picks = Vec::with_capacity(10);
+                        let mut draft_slots = Vec::with_capacity(10);
+                        let mut lanes = Vec::new();
+                        let mut expected_lanes = Vec::new();
+
+                        for i in 0..10usize {
+                            let team = if i < 5 { 2u8 } else { 3u8 };
+                            let team_slot = (i % 5) as i32;
+                            let slot = slots[i];
+                            let hero = heroes[i];
+                            picks.push(Pick { slot, team, hero });
+                            draft_slots.push(Slot {
+                                slot,
+                                team,
+                                team_slot,
+                            });
+                            if let Some(flags) = lane_flags[i] {
+                                lanes.push(Lane { slot, team, flags });
+                                expected_lanes.push((slot, team, flags));
+                            }
+                        }
+                        let bans = heroes[10..10 + ban_count].to_vec();
+                        let own_hero = include_own_hero.then(|| {
+                            let offset = if local_team == 2 { 0 } else { 5 };
+                            picks[offset + own_pick_idx].hero
+                        });
+                        let snapshot = Snapshot {
+                            match_id: 9001,
+                            phase: phase_num,
+                            picks,
+                            bans,
+                            hovers: vec![],
+                            lanes,
+                            slots: draft_slots,
+                        };
+                        DraftCase {
+                            snapshot,
+                            local_team,
+                            phase_name,
+                            phase_num,
+                            own_hero,
+                            expected_lanes,
+                        }
+                    },
+                )
+        }
+
+        proptest! {
+            #![proptest_config(ProptestConfig::with_cases(256))]
+
+            #[test]
+            fn enemy_lanes_are_never_published_before_strategy_time(
+                DraftCase {
+                    snapshot,
+                    local_team,
+                    phase_name,
+                    phase_num,
+                    own_hero,
+                    expected_lanes,
+                } in draft_case()
+            ) {
+                let team_str = if local_team == 2 { "radiant" } else { "dire" };
+                let mut raw = json!({
+                    "mode": "player",
+                    "matchId": "9001",
+                    "gameState": phase_name,
+                    "receivedAt": 1000,
+                    "players": [{"key": "self", "team": team_str}]
+                });
+                if let Some(hero) = own_hero {
+                    raw["players"][0]["heroId"] = json!(hero);
+                }
+                let ctx = Context::fresh(&raw, 1001).unwrap();
+                let out = finish_poll(raw, Some(&ctx), Ok(snapshot), 1001);
+                prop_assert_eq!(&out["draftStatus"], &json!("ready"));
+
+                let published: BTreeSet<(u32, u8, u8)> = out["draft"]["lanes"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|l| {
+                        let slot = l["slot"].as_u64().unwrap() as u32;
+                        let team = if l["team"] == "radiant" { 2u8 } else { 3u8 };
+                        let flags = l["flags"].as_u64().unwrap() as u8;
+                        (slot, team, flags)
+                    })
+                    .collect();
+
+                if phase_num <= 2 {
+                    prop_assert!(published.iter().all(|&(_, team, _)| team == local_team));
+                    let expected_allied: BTreeSet<(u32, u8, u8)> = expected_lanes
+                        .into_iter()
+                        .filter(|&(_, team, _)| team == local_team)
+                        .collect();
+                    prop_assert_eq!(published, expected_allied);
+                } else {
+                    let expected_all: BTreeSet<(u32, u8, u8)> = expected_lanes.into_iter().collect();
+                    prop_assert_eq!(published, expected_all);
+                }
+            }
+        }
+    }
 }
