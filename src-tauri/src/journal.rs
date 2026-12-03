@@ -110,7 +110,7 @@ fn add_queue_position(row: &mut Value, live: &Value, roster: &Value) {
     else {
         return;
     };
-    // record() uses slot zero when GSI omits it; that is not evidence of a queued role.
+    // Only a valid team slot (0..5) can identify the own player's queued role.
     let Some(team_slot) = own["teamSlot"].as_u64().filter(|slot| *slot < 5) else {
         return;
     };
@@ -183,7 +183,7 @@ pub fn add_participants(row: &mut Value, roster: &Value) {
 }
 
 /// The record of a finished match from its first post-game packet; `None` when the packet
-/// lacks the match, the player, the hero, the winner or a positive duration.
+/// lacks the match, the player, a valid team slot, the hero, the winner or a positive duration.
 pub fn record(live: &Value, recorded_at: &str) -> Option<Value> {
     let match_id = live["matchId"]
         .as_str()?
@@ -211,10 +211,7 @@ pub fn record(live: &Value, recorded_at: &str) -> Option<Value> {
     let end = chrono::DateTime::parse_from_rfc3339(recorded_at)
         .ok()?
         .timestamp();
-    let slot = player["teamSlot"]
-        .as_u64()
-        .filter(|slot| *slot < 5)
-        .unwrap_or(0);
+    let slot = player["teamSlot"].as_u64().filter(|slot| *slot < 5)?;
     let mut row = json!({
         "accountId": account,
         "match_id": match_id,
@@ -736,7 +733,11 @@ mod tests {
             }
             for slot in [Value::Null, json!(-1), json!(5)] {
                 live["players"][0]["teamSlot"] = slot;
-                let row = Recorder::default().observe(&live, &roster).unwrap();
+                assert!(Recorder::default().observe(&live, &roster).is_none());
+                let mut valid_live = post_game();
+                valid_live["players"][0]["team"] = json!(team);
+                let mut row = record(&valid_live, AT).unwrap();
+                add_queue_position(&mut row, &live, &roster);
                 assert!(row.get("queue_position").is_none());
             }
             live["players"][0]["teamSlot"] = json!(2);
@@ -750,6 +751,34 @@ mod tests {
                 row.get("queue_position").is_none(),
                 "Pending lanes cannot follow another match"
             );
+        }
+    }
+    #[test]
+    fn record_rejects_missing_or_out_of_range_team_slot() {
+        for (team, base) in [("radiant", 0u64), ("dire", 128u64)] {
+            let mut missing = post_game();
+            missing["players"][0]["team"] = json!(team);
+            missing["players"][0]
+                .as_object_mut()
+                .unwrap()
+                .remove("teamSlot");
+            assert!(record(&missing, AT).is_none(), "{team} missing teamSlot");
+
+            for bad in [Value::Null, json!(-1), json!(5), json!(128), json!("0")] {
+                let mut live = post_game();
+                live["players"][0]["team"] = json!(team);
+                live["players"][0]["teamSlot"] = bad.clone();
+                assert!(record(&live, AT).is_none(), "{team} teamSlot={bad}");
+            }
+
+            for slot in [0u64, 4u64] {
+                let mut live = post_game();
+                live["players"][0]["team"] = json!(team);
+                live["players"][0]["teamSlot"] = json!(slot);
+                let row = record(&live, AT).unwrap();
+                assert_eq!(row["player_slot"], base + slot);
+                validate(&row).unwrap();
+            }
         }
     }
     #[test]
