@@ -211,7 +211,10 @@ pub fn record(live: &Value, recorded_at: &str) -> Option<Value> {
     let end = chrono::DateTime::parse_from_rfc3339(recorded_at)
         .ok()?
         .timestamp();
-    let slot = player["teamSlot"].as_u64().unwrap_or(0);
+    let slot = player["teamSlot"]
+        .as_u64()
+        .filter(|slot| *slot < 5)
+        .unwrap_or(0);
     let mut row = json!({
         "accountId": account,
         "match_id": match_id,
@@ -1360,7 +1363,6 @@ mod tests {
             }
 
             #[test]
-            #[ignore = "Counterexample tracked in https://github.com/PavluntiyJ/ancient-lens/issues/230"]
             fn every_some_record_passes_validate(live in post_game_packet()) {
                 if let Some(row) = record(&live, AT) {
                     prop_assert!(validate(&row).is_ok(), "invalid record from live={live}: {row}");
