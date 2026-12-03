@@ -130,4 +130,43 @@ mod tests {
         assert_eq!(newest(&json!({"message": "Not Found"}), "0.6.1"), None);
         assert_eq!(newest(&json!([]), "0.6.1"), None);
     }
+
+    mod proptests {
+        use super::*;
+        use proptest::prelude::*;
+
+        proptest! {
+            #![proptest_config(ProptestConfig::with_cases(256))]
+
+            #[test]
+            fn version_round_trips_and_rejects_malformed_tags(
+                major in 0u64..=999_999_999,
+                minor in 0u64..=999_999_999,
+                patch in 0u64..=999_999_999,
+                suffix in prop_oneof![
+                    Just("-rc.1"),
+                    Just("+build.4"),
+                    Just(".0"),
+                    Just("a"),
+                    Just(" "),
+                ],
+                prefix in prop_oneof![
+                    Just("vv"),
+                    Just("V"),
+                    Just("+"),
+                    Just("release-"),
+                ],
+            ) {
+                let triple = (major, minor, patch);
+                let plain = format(triple);
+                prop_assert_eq!(version(&plain), Some(triple));
+                prop_assert_eq!(version(&std::format!("v{plain}")), Some(triple));
+
+                prop_assert_eq!(version(&std::format!("{plain}{suffix}")), None);
+                prop_assert_eq!(version(&std::format!("{prefix}{plain}")), None);
+                prop_assert_eq!(version(&std::format!("{major}.{minor}")), None);
+                prop_assert_eq!(version(&std::format!("1000000000.{minor}.{patch}")), None);
+            }
+        }
+    }
 }

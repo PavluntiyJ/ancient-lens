@@ -80,6 +80,13 @@ mod limiter;
 use limiter::Limiter;
 /// About one request per 1.1 seconds to each provider.
 const REQUEST_INTERVAL: Duration = Duration::from_millis(1100);
+
+fn parse_retry_after(header: Option<&str>) -> u64 {
+    header
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(60)
+        .clamp(60, 3600)
+}
 const OPENDOTA: &str = "https://api.opendota.com/api";
 const STEAM: &str = "https://steamcommunity.com/profiles";
 /// What a final OpenDota failure does to other requests.
@@ -206,13 +213,12 @@ impl Api {
             // Steam answers too many profile requests with 429: wait as long as it asks (one
             // minute to an hour) instead of asking again on every menu open or refresh.
             if response.status().as_u16() == 429 {
-                let retry = response
-                    .headers()
-                    .get("retry-after")
-                    .and_then(|v| v.to_str().ok())
-                    .and_then(|v| v.parse::<u64>().ok())
-                    .unwrap_or(60)
-                    .clamp(60, 3600);
+                let retry = parse_retry_after(
+                    response
+                        .headers()
+                        .get("retry-after")
+                        .and_then(|v| v.to_str().ok()),
+                );
                 let message = "Steam is limiting profile requests. Names refresh again later.";
                 self.steam_limiter.pause(retry, message).await;
                 return Err(message.into());
@@ -418,13 +424,12 @@ impl Api {
                 }
             };
             if response.status().as_u16() == 429 {
-                let retry = response
-                    .headers()
-                    .get("retry-after")
-                    .and_then(|v| v.to_str().ok())
-                    .and_then(|v| v.parse::<u64>().ok())
-                    .unwrap_or(60)
-                    .clamp(60, 3600);
+                let retry = parse_retry_after(
+                    response
+                        .headers()
+                        .get("retry-after")
+                        .and_then(|v| v.to_str().ok()),
+                );
                 self.opendota_limiter
                     .pause(
                         retry,
@@ -2127,4 +2132,225 @@ async fn steam_pause_state_is_independent_from_opendota_pause_state() {
     assert_eq!(*api.steam_limiter.next.lock().await, steam_next_before);
     // OpenDota's own gate now refuses, Steam's is still refusing (both paused, independent).
     assert!(*api.opendota_limiter.cooldown.lock().await > Instant::now());
+}
+
+#[cfg(test)]
+mod pr2_tests {
+    use super::*;
+    use proptest::prelude::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(256))]
+
+        #[test]
+        fn parse_retry_after_clamps_defaults_and_is_monotonic(
+            raw in prop::option::of(prop_oneof![
+                (0..=10_000u64).prop_map(|n| n.to_string()),
+                Just(String::new()),
+                Just("-10".to_string()),
+                Just("not-a-number".to_string()),
+                Just("60s".to_string()),
+                Just(u64::MAX.to_string()),
+            ]),
+            a in 0..=10_000u64,
+            delta in 0..=10_000u64,
+        ) {
+            let parsed = parse_retry_after(raw.as_deref());
+            prop_assert!((60..=3600).contains(&parsed));
+            match raw.as_deref().and_then(|s| s.parse::<u64>().ok()) {
+                None => prop_assert_eq!(parsed, 60),
+                Some(n) if n <= 60 => prop_assert_eq!(parsed, 60),
+                Some(n) if n >= 3600 => prop_assert_eq!(parsed, 3600),
+                Some(n) => prop_assert_eq!(parsed, n),
+            }
+
+            let b = a.saturating_add(delta);
+            prop_assert!(parse_retry_after(Some(&a.to_string())) <= parse_retry_after(Some(&b.to_string())));
+        }
+
+        #[test]
+        fn steam_and_opendota_limiters_stay_isolated_in_both_directions(
+            seconds in 1..=3600u64,
+            pause_steam in prop::bool::ANY,
+            message in "[a-zA-Z0-9 ]{1,32}",
+        ) {
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_time()
+                .build()
+                .unwrap();
+            rt.block_on(async {
+                let dir = tempfile::tempdir().unwrap();
+                let api = Api::build(dir.path().into(), None, false, OPENDOTA, STEAM).unwrap();
+                if pause_steam {
+                    api.steam_limiter.pause(seconds, &message).await;
+                    assert!(api.steam_limiter.wait().await.is_err());
+                    assert!(*api.opendota_limiter.cooldown.lock().await <= Instant::now());
+                    assert!(api.opendota_limiter.issue.lock().await.is_empty());
+                    assert!(api.opendota_limiter.wait().await.is_ok());
+                } else {
+                    api.opendota_limiter.pause(seconds, &message).await;
+                    assert!(api.opendota_limiter.wait().await.is_err());
+                    assert!(*api.steam_limiter.cooldown.lock().await <= Instant::now());
+                    assert!(api.steam_limiter.issue.lock().await.is_empty());
+                    assert!(api.steam_limiter.wait().await.is_ok());
+                }
+            });
+        }
+    }
+
+    #[tokio::test]
+    async fn explorer_5xx_and_network_errors_do_not_pause_opendota_while_429_does() {
+        use axum::{http::StatusCode, routing::get, Router};
+        for status in [
+            StatusCode::INTERNAL_SERVER_ERROR,
+            StatusCode::BAD_GATEWAY,
+            StatusCode::SERVICE_UNAVAILABLE,
+            StatusCode::GATEWAY_TIMEOUT,
+        ] {
+            let router = Router::new().fallback(get(move || async move { status }));
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let addr = listener.local_addr().unwrap();
+            let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+            let dir = tempfile::tempdir().unwrap();
+            let api = Api::build(
+                dir.path().into(),
+                None,
+                false,
+                &format!("http://{addr}"),
+                STEAM,
+            )
+            .unwrap();
+            assert!(api.item_stats(1).await.is_err(), "{status}");
+            assert!(*api.opendota_limiter.cooldown.lock().await <= Instant::now());
+            assert!(api.opendota_limiter.issue.lock().await.is_empty());
+            assert!(api.opendota_limiter.wait().await.is_ok());
+            server.abort();
+        }
+
+        // Closed port (network error) with Failure::Report leaves OpenDota unpaused.
+        let closed = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let closed_addr = closed.local_addr().unwrap();
+        drop(closed);
+        let dir = tempfile::tempdir().unwrap();
+        let api = Api::build(
+            dir.path().into(),
+            None,
+            false,
+            &format!("http://{closed_addr}"),
+            STEAM,
+        )
+        .unwrap();
+        assert!(api.item_stats(1).await.is_err());
+        assert!(*api.opendota_limiter.cooldown.lock().await <= Instant::now());
+        assert!(api.opendota_limiter.wait().await.is_ok());
+
+        // 429 from Explorer still pauses the shared OpenDota client.
+        let router = Router::new().fallback(get(|| async {
+            let mut response = axum::response::Response::new(axum::body::Body::empty());
+            *response.status_mut() = StatusCode::TOO_MANY_REQUESTS;
+            response
+                .headers_mut()
+                .insert("retry-after", "120".parse().unwrap());
+            response
+        }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+        let dir = tempfile::tempdir().unwrap();
+        let api = Api::build(
+            dir.path().into(),
+            None,
+            false,
+            &format!("http://{addr}"),
+            STEAM,
+        )
+        .unwrap();
+        assert!(api.item_stats(1).await.is_err());
+        assert!(
+            *api.opendota_limiter.cooldown.lock().await > Instant::now() + Duration::from_secs(60)
+        );
+        assert!(api.opendota_limiter.wait().await.is_err());
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn cached_heroes_steam_and_items_serve_immediately_when_all_slots_are_busy() {
+        use axum::{routing::get, Json, Router};
+        let hits = Arc::new(AtomicUsize::new(0));
+        let seen = hits.clone();
+        let router = Router::new().fallback(get(move || {
+            seen.fetch_add(1, Ordering::SeqCst);
+            async { Json(json!([])) }
+        }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+        let base = format!("http://{addr}");
+
+        let dir = tempfile::tempdir().unwrap();
+        let heroes_hash = format!("{:x}", Sha256::digest(b"heroes"));
+        let stale_at = chrono::Utc::now().timestamp_millis() - 5 * HEROES_TTL;
+        let cached_heroes = json!([{"id": 2, "localized_name": "Axe", "roles": []}]);
+        crate::store::atomic_json(
+            &dir.path().join(format!("resource-{heroes_hash}.json")),
+            &json!({"endpoint": "heroes", "at": stale_at, "data": cached_heroes}),
+        )
+        .unwrap();
+        crate::store::atomic_json(
+            &dir.path().join("steam-profile-v1-123.json"),
+            &json!({
+                "accountId": "123",
+                "name": "Cached Player",
+                "source": "Steam Community",
+                "avatar": "https://avatars.steamstatic.com/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_full.jpg",
+                "fetchedAt": crate::store::now(),
+                "stale": false
+            }),
+        )
+        .unwrap();
+        let empty_items = json!({
+            "heroId": 1,
+            "sampleMatches": 0,
+            "oldest": null,
+            "newest": null,
+            "standardBuilds": [],
+            "items": [],
+            "pairs": []
+        });
+        crate::store::atomic_json(
+            &dir.path().join("items-v4-1.json"),
+            &json!({"at": chrono::Utc::now().timestamp_millis(), "data": empty_items}),
+        )
+        .unwrap();
+
+        let api = Api::build(dir.path().into(), None, false, &base, &base).unwrap();
+        // Saturate every loading slot before requesting cached entries.
+        let _all_slots = api.slots.try_acquire_many(40).unwrap();
+        let _all_players = api.player_slots.try_acquire_many(3).unwrap();
+        let _all_steam = api.steam_slots.try_acquire_many(2).unwrap();
+
+        let heroes = tokio::time::timeout(Duration::from_millis(200), api.clone().heroes())
+            .await
+            .expect("stale valid heroes cache must return immediately")
+            .unwrap();
+        assert_eq!(heroes, cached_heroes);
+
+        let profile =
+            tokio::time::timeout(Duration::from_millis(200), api.steam_profile("123", false))
+                .await
+                .expect("fresh steam cache must return immediately")
+                .unwrap();
+        assert_eq!(profile["name"], "Cached Player");
+
+        let items = tokio::time::timeout(Duration::from_millis(200), api.item_stats(1))
+            .await
+            .expect("fresh items cache must return immediately")
+            .unwrap();
+        assert_eq!(items["stale"], false);
+
+        tokio::task::yield_now().await;
+        assert_eq!(hits.load(Ordering::SeqCst), 0);
+        server.abort();
+    }
 }

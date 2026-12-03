@@ -300,4 +300,103 @@ mod tests {
         assert!(parse(&json!({"rows":[{"data":data()}],"err":"timeout"}), 1).is_err());
         assert!(parse(&json!({"rows":[]}), 1).is_err());
     }
+
+    mod proptests {
+        use super::*;
+        use proptest::prelude::*;
+
+        fn base_data(g: u64, w: u64, n: u64, k: u64) -> Value {
+            json!({
+                "heroId": 1,
+                "sampleMatches": g,
+                "oldest": if g == 0 { Value::Null } else { json!(100u64) },
+                "newest": if g == 0 { Value::Null } else { json!(200u64) },
+                "standardBuilds": [],
+                "items": if g == 0 {
+                    json!([])
+                } else {
+                    json!([{
+                        "itemId": 225,
+                        "name": "nullifier",
+                        "label": "Nullifier",
+                        "cost": 4350,
+                        "games": g,
+                        "wins": w,
+                        "withGames": n,
+                        "withWins": k
+                    }])
+                },
+                "pairs": []
+            })
+        }
+
+        proptest! {
+            #![proptest_config(ProptestConfig::with_cases(256))]
+
+            #[test]
+            fn query_accepts_only_bounded_hero_ids(
+                hero in prop_oneof![
+                    Just(0u64),
+                    1u64..=1000,
+                    1001u64..=1_000_000,
+                    Just(u64::MAX),
+                ]
+            ) {
+                prop_assert_eq!(query(hero).is_ok(), (1..=1000).contains(&hero));
+            }
+
+            #[test]
+            fn validate_accepts_realizable_contingency_tables_and_rejects_impossible_counts(
+                with_win in 0u64..=500,
+                with_loss in 0u64..=500,
+                without_win in 0u64..=500,
+                without_loss in 0u64..=500,
+                excess in 1u64..=50,
+            ) {
+                let g = with_win + with_loss + without_win + without_loss;
+                prop_assume!(g >= 1);
+                let w = with_win + without_win;
+                let n = with_win + with_loss;
+                let k = with_win;
+
+                // Every realizable 2x2 table of match outcomes passes validate.
+                prop_assert!(validate(&base_data(g, w, n, k), 1).is_ok());
+
+                // Violating any impossible relation fails validate:
+                // 1) w > g
+                prop_assert!(validate(&base_data(g, g + excess, n, k), 1).is_err());
+                // 2) n > g
+                prop_assert!(validate(&base_data(g, w, g + excess, k), 1).is_err());
+                // 3) k > n
+                prop_assert!(validate(&base_data(g, w + excess, n, n + excess), 1).is_err());
+                // 4) k > w
+                prop_assert!(validate(&base_data(g, w, n + excess, w + excess), 1).is_err());
+                // 5) w - k > g - n (more wins without the item than matches without the item)
+                if w - k <= g - n {
+                    let bad_w = k + (g - n) + excess;
+                    if bad_w <= g {
+                        prop_assert!(validate(&base_data(g, bad_w, n, k), 1).is_err());
+                    }
+                }
+            }
+
+            #[test]
+            fn validate_enforces_365_day_sample_window(
+                oldest in 0u64..=10_000,
+                span in 0u64..=(SAMPLE_DAYS * 86_400 + 10_000),
+                inverted in prop::bool::ANY,
+            ) {
+                let mut data = base_data(10, 5, 4, 2);
+                let (a, b) = if inverted {
+                    (oldest + span + 1, oldest)
+                } else {
+                    (oldest, oldest + span)
+                };
+                data["oldest"] = json!(a);
+                data["newest"] = json!(b);
+                let ok = a > 0 && a <= b && b - a <= SAMPLE_DAYS * 86_400;
+                prop_assert_eq!(validate(&data, 1).is_ok(), ok);
+            }
+        }
+    }
 }

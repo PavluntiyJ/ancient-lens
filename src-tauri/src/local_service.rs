@@ -777,4 +777,32 @@ mod tests {
         assert!(!ready(&url).await);
         assert!(started.elapsed() < Duration::from_millis(300));
     }
+
+    mod proptests {
+        use super::*;
+        use proptest::prelude::*;
+
+        proptest! {
+            #![proptest_config(ProptestConfig::with_cases(256))]
+
+            #[test]
+            fn health_stale_follows_version_ordering_and_is_monotonic(
+                v1 in prop::option::of((0u64..=5, 0u64..=20, 0u64..=20)),
+                v2 in (0u64..=5, 0u64..=20, 0u64..=20),
+            ) {
+                let app = crate::releases::version(env!("CARGO_PKG_VERSION"));
+                let h1 = Health { version: v1 };
+                prop_assert_eq!(h1.stale(), v1.is_none_or(|v| Some(v) < app));
+
+                let h2 = Health { version: Some(v2) };
+                prop_assert_eq!(h2.stale(), Some(v2) < app);
+
+                if let Some(t1) = v1 {
+                    if t1 <= v2 && !h1.stale() {
+                        prop_assert!(!h2.stale());
+                    }
+                }
+            }
+        }
+    }
 }
