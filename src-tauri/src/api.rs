@@ -1786,6 +1786,40 @@ mod partial_tests {
         let _ = normal.resource("heroes", 60_000).await;
         assert!(hits.load(std::sync::atomic::Ordering::SeqCst) > 0);
     }
+
+    #[tokio::test]
+    async fn isolated_request_once_refuses_all_endpoints_and_failure_modes_offline() {
+        use axum::{routing::get, Router};
+        let hits = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let seen = hits.clone();
+        let router = Router::new().fallback(get(move || {
+            seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            async { axum::Json(json!([])) }
+        }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let opendota = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+        let dir = tempfile::tempdir().unwrap();
+        let isolated = Api::build(dir.path().into(), None, true, &opendota, STEAM).unwrap();
+        for endpoint in [
+            "heroes",
+            "constants/patch",
+            "matches/8012345678",
+            "players/123",
+            "players/123/matches",
+            "explorer?sql=SELECT+1",
+        ] {
+            for failure in [Failure::Pause, Failure::Report] {
+                let error = isolated.request_once(endpoint, failure).await.unwrap_err();
+                assert!(
+                    error.message().contains("No isolated OpenDota fixture"),
+                    "{endpoint}: {error}"
+                );
+            }
+        }
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 0);
+        server.abort();
+    }
     #[tokio::test]
     async fn isolated_steam_identity_serves_only_labelled_fixtures() {
         let dir = tempfile::tempdir().unwrap();

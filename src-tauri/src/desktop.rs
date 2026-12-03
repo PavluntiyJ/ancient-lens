@@ -945,4 +945,56 @@ mod window_tests {
             [SHORTCUT.to_owned(), PROFILE_SHORTCUT.to_owned()]
         );
     }
+
+    #[cfg(windows)]
+    #[test]
+    fn isolated_windows_webview_storage_stays_inside_test_data() {
+        let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
+        for label in [MATCH, PROFILE] {
+            let config = context
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|w| w.label == label)
+                .unwrap();
+            assert!(
+                config.data_directory.is_none(),
+                "window {label} must not hardcode a shared data_directory"
+            );
+        }
+
+        let normal = crate::mode::Mode::read(|name| match name {
+            "ANCIENT_WEBVIEW_DEBUG_PORT" => Some("9222".into()),
+            _ => None,
+        });
+        assert!(!normal.isolated());
+        assert!(normal.test_data.is_none());
+        assert!(normal.webview_debug_port.is_none());
+
+        for folder in [
+            "synthetic",
+            r"C:\Users\user\isolated test\data",
+            r"D:\ancient-lens\isolated\",
+        ] {
+            for port in [None, Some("0"), Some("abc"), Some("9222")] {
+                let mode = crate::mode::Mode::read(|name| match name {
+                    "ANCIENT_TEST_DATA" => Some(folder.into()),
+                    "ANCIENT_WEBVIEW_DEBUG_PORT" => port.map(Into::into),
+                    _ => None,
+                });
+                assert!(mode.isolated());
+                let expected = std::path::PathBuf::from(folder);
+                assert_eq!(mode.test_data.as_ref(), Some(&expected));
+                assert_eq!(mode.data_directory(), expected);
+                let webview = mode.test_data.as_ref().unwrap().join("webview2");
+                assert!(webview.starts_with(&expected));
+                let expected_port = match port {
+                    Some("9222") => Some(9222),
+                    _ => None,
+                };
+                assert_eq!(mode.webview_debug_port, expected_port);
+            }
+        }
+    }
 }

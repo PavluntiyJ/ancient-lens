@@ -15,7 +15,7 @@ pub struct Mode {
 
 impl Mode {
     /// The only environment reader for isolated mode, called once at startup.
-    fn read(mut env: impl FnMut(&str) -> Option<OsString>) -> Self {
+    pub(crate) fn read(mut env: impl FnMut(&str) -> Option<OsString>) -> Self {
         let test_data = env("ANCIENT_TEST_DATA").map(PathBuf::from);
         let isolated = test_data.is_some();
         Self {

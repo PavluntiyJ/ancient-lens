@@ -296,5 +296,16 @@ mod tests {
         let host = Native { memory: false };
         assert_eq!(host.game(), None);
         assert_eq!(host.game_flag(), None);
+        let _ = host.steam_roots();
+
+        // Account resolution without consent uses Steam's own files, never /proc/<pid>/environ.
+        let steam = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(steam.path().join("config")).unwrap();
+        std::fs::write(
+            steam.path().join("config/loginusers.vdf"),
+            "\"users\"\n{\n\t\"76561197960265851\"\n\t{\n\t\t\"MostRecent\"\t\t\"1\"\n\t}\n}\n",
+        )
+        .unwrap();
+        assert_eq!(host.account(steam.path()), Some("123".into()));
     }
 }
