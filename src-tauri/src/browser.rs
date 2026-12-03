@@ -181,4 +181,97 @@ mod tests {
             Some(std::ffi::OsStr::new("unix:path=/fixture/bus"))
         );
     }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn clean_appimage_strips_all_bundled_vars_and_filters_appdir_paths() {
+        const BUNDLED_VARS: [&str; 22] = [
+            "LD_LIBRARY_PATH",
+            "LD_PRELOAD",
+            "GDK_PIXBUF_MODULE_FILE",
+            "GI_TYPELIB_PATH",
+            "GIO_EXTRA_MODULES",
+            "GIO_MODULE_DIR",
+            "GSETTINGS_SCHEMA_DIR",
+            "GST_PLUGIN_SYSTEM_PATH",
+            "GST_PLUGIN_SYSTEM_PATH_1_0",
+            "GTK_DATA_PREFIX",
+            "GTK_EXE_PREFIX",
+            "GTK_IM_MODULE_FILE",
+            "GTK_PATH",
+            "GTK_THEME",
+            "QT_PLUGIN_PATH",
+            "PERLLIB",
+            "PYTHONHOME",
+            "PYTHONPATH",
+            "APPDIR",
+            "APPIMAGE",
+            "ARGV0",
+            "OWD",
+        ];
+        if std::env::var_os("ANCIENT_BROWSER_CLEAN_CHILD").is_some() {
+            let mut command = Command::new("xdg-open");
+            for name in BUNDLED_VARS {
+                command.env(name, "bundled");
+            }
+            command.env("DISPLAY", ":99");
+            command.env("WAYLAND_DISPLAY", "wayland-0");
+            command.env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/fixture/bus");
+            command.env("HOME", "/home/user");
+            clean_appimage(&mut command);
+
+            let env: std::collections::HashMap<_, _> = command.get_envs().collect();
+            for name in BUNDLED_VARS {
+                assert_eq!(
+                    env[std::ffi::OsStr::new(name)],
+                    None,
+                    "bundled var {name} must be removed"
+                );
+            }
+            assert_eq!(
+                env[std::ffi::OsStr::new("DISPLAY")],
+                Some(std::ffi::OsStr::new(":99"))
+            );
+            assert_eq!(
+                env[std::ffi::OsStr::new("WAYLAND_DISPLAY")],
+                Some(std::ffi::OsStr::new("wayland-0"))
+            );
+            assert_eq!(
+                env[std::ffi::OsStr::new("DBUS_SESSION_BUS_ADDRESS")],
+                Some(std::ffi::OsStr::new("unix:path=/fixture/bus"))
+            );
+            assert_eq!(
+                env[std::ffi::OsStr::new("HOME")],
+                Some(std::ffi::OsStr::new("/home/user"))
+            );
+            assert_eq!(
+                env[std::ffi::OsStr::new("PATH")],
+                Some(std::ffi::OsStr::new("/usr/bin:/tmp/bundle2/bin:/bin"))
+            );
+            assert_eq!(
+                env[std::ffi::OsStr::new("XDG_DATA_DIRS")],
+                Some(std::ffi::OsStr::new("/usr/share:/tmp/bundle2/share"))
+            );
+            return;
+        }
+
+        let status = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "browser::tests::clean_appimage_strips_all_bundled_vars_and_filters_appdir_paths",
+            ])
+            .env("ANCIENT_BROWSER_CLEAN_CHILD", "1")
+            .env("APPDIR", "/tmp/bundle")
+            .env(
+                "PATH",
+                "/tmp/bundle/usr/bin:/usr/bin:/tmp/bundle/bin:/tmp/bundle2/bin:/tmp/bundle/sbin:/bin",
+            )
+            .env(
+                "XDG_DATA_DIRS",
+                "/tmp/bundle/usr/share:/usr/share:/tmp/bundle2/share:/tmp/bundle/share",
+            )
+            .status()
+            .unwrap();
+        assert!(status.success());
+    }
 }
