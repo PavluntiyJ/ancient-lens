@@ -84,4 +84,33 @@ describe('Settings connection overview', () => {
     });
     expect(readerConnection('on', { rosterStatus: 'unsupported' })).toMatchObject({ tone: 'setup' });
   });
+
+  it('always surfaces a non-empty serviceNotice as Restart service across all provider combinations', () => {
+    const notice = 'The statistics service on this computer runs version 0.7.3, older than Ancient Lens 0.9.0.';
+    for (const source of ['OpenDota', 'STRATZ'] as const) {
+      for (const serviceConfigured of [undefined, false, true]) {
+        for (const automatic of [undefined, false, true]) {
+          for (const hasToken of [false, true]) {
+            for (const persistent of [false, true]) {
+              expect(
+                stratzConnection({
+                  source,
+                  serviceConfigured,
+                  automatic,
+                  hasToken,
+                  persistent,
+                  serviceNotice: notice,
+                }),
+              ).toEqual({
+                tone: 'setup',
+                label: 'Restart service',
+                detail: notice,
+                action: 'Open',
+              });
+            }
+          }
+        }
+      }
+    }
+  });
 });
