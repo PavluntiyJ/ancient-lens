@@ -80,6 +80,13 @@ mod limiter;
 use limiter::Limiter;
 /// About one request per 1.1 seconds to each provider.
 const REQUEST_INTERVAL: Duration = Duration::from_millis(1100);
+
+fn parse_retry_after(header: Option<&str>) -> u64 {
+    header
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(60)
+        .clamp(60, 3600)
+}
 const OPENDOTA: &str = "https://api.opendota.com/api";
 const STEAM: &str = "https://steamcommunity.com/profiles";
 /// What a final OpenDota failure does to other requests.
@@ -206,13 +213,12 @@ impl Api {
             // Steam answers too many profile requests with 429: wait as long as it asks (one
             // minute to an hour) instead of asking again on every menu open or refresh.
             if response.status().as_u16() == 429 {
-                let retry = response
-                    .headers()
-                    .get("retry-after")
-                    .and_then(|v| v.to_str().ok())
-                    .and_then(|v| v.parse::<u64>().ok())
-                    .unwrap_or(60)
-                    .clamp(60, 3600);
+                let retry = parse_retry_after(
+                    response
+                        .headers()
+                        .get("retry-after")
+                        .and_then(|v| v.to_str().ok()),
+                );
                 let message = "Steam is limiting profile requests. Names refresh again later.";
                 self.steam_limiter.pause(retry, message).await;
                 return Err(message.into());
@@ -418,13 +424,12 @@ impl Api {
                 }
             };
             if response.status().as_u16() == 429 {
-                let retry = response
-                    .headers()
-                    .get("retry-after")
-                    .and_then(|v| v.to_str().ok())
-                    .and_then(|v| v.parse::<u64>().ok())
-                    .unwrap_or(60)
-                    .clamp(60, 3600);
+                let retry = parse_retry_after(
+                    response
+                        .headers()
+                        .get("retry-after")
+                        .and_then(|v| v.to_str().ok()),
+                );
                 self.opendota_limiter
                     .pause(
                         retry,
