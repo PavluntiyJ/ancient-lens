@@ -805,4 +805,10 @@ mod tests {
             }
         }
     }
+
+    #[tokio::test]
+    async fn isolated_resolve_never_discovers_or_starts_local_service() {
+        assert_eq!(resolve(None, true).await, None);
+        assert_eq!(resolve(Some(String::new()), true).await, None);
+    }
 }

@@ -1187,4 +1187,72 @@ mod tests {
         task.abort();
         assert!(broker.summaries(make()).await.is_ok()); // cached rows do not consume a second upstream query
     }
+
+    #[tokio::test]
+    async fn every_route_and_method_with_any_origin_is_forbidden_before_upstream() {
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let seen = calls.clone();
+        let upstream = Router::new().route(
+            "/",
+            post(move || {
+                seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                async { Json(json!({"data":{}})) }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let upstream = tokio::spawn(async move { axum::serve(listener, upstream).await.unwrap() });
+        let mut broker = Broker::new("test-secret".into(), 10).unwrap();
+        Arc::get_mut(&mut broker).unwrap().endpoint = format!("http://{addr}/");
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move {
+            axum::serve(
+                listener,
+                router(broker).into_make_service_with_connect_info::<SocketAddr>(),
+            )
+            .await
+            .unwrap();
+        });
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let routes = [
+            (reqwest::Method::GET, "/health"),
+            (reqwest::Method::POST, "/v1/summaries"),
+            (reqwest::Method::POST, "/v1/totals"),
+            (reqwest::Method::POST, "/v1/draft"),
+            (reqwest::Method::POST, "/v1/averages"),
+            (reqwest::Method::POST, "/v1/history"),
+            (reqwest::Method::POST, "/v1/match"),
+            (reqwest::Method::POST, "/v1/parties"),
+            (reqwest::Method::GET, "/v1/summaries"),
+            (reqwest::Method::POST, "/v1/unknown"),
+        ];
+        let origins = [
+            "",
+            "null",
+            "http://127.0.0.1:8787",
+            "http://localhost:3000",
+            "https://evil.invalid",
+            "http://rebound.invalid:8787",
+        ];
+        for (method, path) in routes {
+            for origin in origins {
+                let mut req = client
+                    .request(method.clone(), format!("{url}{path}"))
+                    .header("origin", origin);
+                if method == reqwest::Method::POST {
+                    req = req.json(&json!({"ids":["1"],"days":14}));
+                }
+                let response = req.send().await.unwrap();
+                assert_eq!(
+                    response.status(),
+                    StatusCode::FORBIDDEN,
+                    "{method} {path} origin={origin:?}"
+                );
+            }
+        }
+        assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst), 0);
+        server.abort();
+        upstream.abort();
+    }
 }

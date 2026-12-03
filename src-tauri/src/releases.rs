@@ -169,4 +169,40 @@ mod tests {
             }
         }
     }
+
+    #[tokio::test]
+    async fn github_client_omits_app_version_while_api_client_includes_it() {
+        use axum::{http::HeaderMap, routing::get, Router};
+        use std::sync::{Arc, Mutex};
+
+        let seen = Arc::new(Mutex::new(Vec::<String>::new()));
+        let recorded = seen.clone();
+        let router = Router::new().fallback(get(move |headers: HeaderMap| {
+            let recorded = recorded.clone();
+            async move {
+                let ua = headers
+                    .get("user-agent")
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("")
+                    .to_owned();
+                recorded.lock().unwrap().push(ua);
+                "[]"
+            }
+        }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+        let url = format!("http://{addr}/releases");
+
+        client().get(&url).send().await.unwrap();
+        crate::api::client().get(&url).send().await.unwrap();
+
+        let agents = seen.lock().unwrap().clone();
+        assert_eq!(agents.len(), 2);
+        assert_eq!(agents[0], "AncientLens");
+        assert!(!agents[0].contains(env!("CARGO_PKG_VERSION")));
+        assert_eq!(agents[1], crate::api::USER_AGENT);
+        assert!(agents[1].contains(env!("CARGO_PKG_VERSION")));
+        server.abort();
+    }
 }
