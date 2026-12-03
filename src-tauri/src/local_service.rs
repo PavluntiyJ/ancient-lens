@@ -811,4 +811,45 @@ mod tests {
         assert_eq!(resolve(None, true).await, None);
         assert_eq!(resolve(Some(String::new()), true).await, None);
     }
+
+    #[test]
+    fn stop_on_drop_stops_owned_child_on_early_return_and_unwind() {
+        if std::env::var_os("ANCIENT_STOP_ON_DROP_SLEEP").is_some() {
+            std::thread::sleep(Duration::from_secs(30));
+            return;
+        }
+        let spawn_sleeper = || {
+            Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "local_service::tests::stop_on_drop_stops_owned_child_on_early_return_and_unwind",
+                ])
+                .env("ANCIENT_STOP_ON_DROP_SLEEP", "1")
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .unwrap()
+        };
+
+        // 1) Early Err return while holding StopOnDrop kills and reaps the adopted child.
+        let early_return = || -> std::result::Result<(), &'static str> {
+            let _guard = StopOnDrop;
+            adopt(spawn_sleeper());
+            assert!(owned());
+            Err("simulated startup failure")
+        };
+        assert_eq!(early_return(), Err("simulated startup failure"));
+        assert!(!owned());
+
+        // 2) Panic unwind while holding StopOnDrop kills and reaps the adopted child.
+        let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _guard = StopOnDrop;
+            adopt(spawn_sleeper());
+            assert!(owned());
+            panic!("simulated startup panic");
+        }));
+        assert!(panicked.is_err());
+        assert!(!owned());
+    }
 }

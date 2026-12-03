@@ -298,4 +298,67 @@ mod tests {
         assert!(hide_for(7, 42, None));
         assert!(hide_for(0, 42, None));
     }
+
+    #[test]
+    fn game_path_predicate_and_overlay_truth_tables_are_exhaustive() {
+        let game_paths = [
+            "dota2",
+            "DOTA2",
+            "Dota2",
+            "dota2.exe",
+            "DOTA2.EXE",
+            "Dota2.Exe",
+            "/home/user/.steam/steam/steamapps/common/dota 2 beta/game/bin/linuxsteamrt64/dota2",
+            "/opt/steam/dota2",
+            r"C:\Program Files (x86)\Steam\steamapps\common\dota 2 beta\game\bin\win64\dota2.exe",
+            r"D:\SteamLibrary\game\bin\win64\DOTA2.EXE",
+            r"C:\Users\user\dota2/dota2.exe",
+            r"/mnt/c/Games/dota2\dota2",
+        ];
+        let other_paths = [
+            "",
+            "dota",
+            "dota2.ex",
+            "dota2.exe.bak",
+            "dota2.exe.old",
+            "mydota2",
+            "mydota2.exe",
+            "dota2_launcher.exe",
+            "/home/user/dota2/launcher",
+            r"C:\Users\user\dota2.exe\helper.exe",
+            r"C:\Program Files\Mozilla Firefox\firefox.exe",
+            "/usr/bin/gnome-shell",
+        ];
+
+        for path in game_paths {
+            assert!(is_game(path), "expected game path: {path}");
+        }
+        for path in other_paths {
+            assert!(!is_game(path), "expected non-game path: {path}");
+        }
+
+        let candidates: Vec<Option<&str>> = std::iter::once(None)
+            .chain(game_paths.iter().copied().map(Some))
+            .chain(other_paths.iter().copied().map(Some))
+            .collect();
+        for (fg_pid, own_pid) in [(42, 42), (7, 42), (0, 42)] {
+            for exe in &candidates {
+                let expected = !(fg_pid == own_pid || exe.is_some_and(is_game));
+                assert_eq!(
+                    hide_for(fg_pid, own_pid, *exe),
+                    expected,
+                    "fg={fg_pid} own={own_pid} exe={exe:?}"
+                );
+            }
+        }
+
+        for fg_is_game in [false, true] {
+            for fg_is_ours in [false, true] {
+                assert_eq!(
+                    keys_active(fg_is_game, fg_is_ours),
+                    fg_is_game || fg_is_ours
+                );
+            }
+        }
+    }
 }
