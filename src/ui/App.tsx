@@ -27,7 +27,7 @@ import { StratzConnectDialog, stratzAsked } from './StratzConnect';
 import { ReaderConsentDialog, readerAsked } from './ReaderConsent';
 import { shouldAskReader } from '../shared/reader-notice';
 import { shouldAskStratz } from '../shared/stratz-notice';
-import { ResizeEdges, TitleBar, useFallbackShortcuts, useKeyboardOnDemand } from './WindowFrame';
+import { ResizeEdges, TitleBar, useFallbackShortcuts, usePanelKeys, useKeyboardOnDemand } from './WindowFrame';
 
 // Pages opened from the header load on first use, so the match screen starts with less code.
 const Notes = lazy(() => import('./LocalTools').then((module) => ({ default: module.Notes })));
@@ -200,6 +200,7 @@ export function App() {
   }, [ready, askReader, info, providerRevision]);
   const shortcuts = { ...defaultShortcuts, ...local.shortcuts };
   useFallbackShortcuts(info, shortcuts);
+  usePanelKeys(shortcuts);
   useKeyboardOnDemand(info);
   // Checked again periodically and on opening Settings, so later changes are noticed.
   const onSettings = page === 'settings';

@@ -156,8 +156,12 @@ work as usual. Keyboard input:
   button in the title bar gives that window the keyboard; the button is lit while it has it.
   The game then goes to the background, as with any other window, until you click back into
   it.
-- The analysis panel keys (`Alt+←` and the others) work only while the match window has the
-  keyboard. The two global keys always work.
+- The analysis panel keys (`Alt+←` and the others) work while the match window is up. On
+  Windows, while it is up over the game without the keyboard, they are taken from the game:
+  press `Alt+Num 5` during the draft and page the panels without clicking. They go back to
+  the game when the window is hidden or minimized, and to any other program you switch to. On
+  Linux they work only while the match window has the keyboard. The two global keys always
+  work.
 - Maximizing a window from its title bar also gives it the keyboard.
 
 This works over the game in **borderless or windowed mode** only: exclusive fullscreen covers

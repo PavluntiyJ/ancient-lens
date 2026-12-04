@@ -82,8 +82,9 @@ views. Switching panels does not fetch again.
 | `Alt+↑/↓`   | Change the lane both panels use |
 | `Alt+Num 5` | Bring the window over the game  |
 
-In your own match the assigned position sets the initial lane. The window shortcut, tray and
-fullscreen notes are in [setup](setup.md#windows-hotkeys-and-tray).
+In your own match the assigned position sets the initial lane. On Windows the panel keys work
+over the game without clicking the window first. When they reach the game instead, and the
+window shortcut, tray and fullscreen notes are in [setup](setup.md#windows-hotkeys-and-tray).
 
 ![Draft panels: lane summary, Radiant recommendations and counters to Dire](../images/draft-panels.png)
 

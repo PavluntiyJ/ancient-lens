@@ -93,6 +93,16 @@ if (isTauri()) {
         void pending.then((unlisten) => unlisten()).catch(() => {});
       };
     },
+    onPanelKey: (callback) => {
+      let disposed = false;
+      const pending = listen<string>('panel:key', (event) => {
+        if (!disposed) callback(event.payload);
+      });
+      return () => {
+        disposed = true;
+        void pending.then((unlisten) => unlisten()).catch(() => {});
+      };
+    },
     openRelease: () => call('release:open'),
     openLogFolder: () => call('log:open'),
     setShortcuts: (shortcuts) => call('state:shortcuts', { shortcuts }),

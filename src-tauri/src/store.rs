@@ -19,7 +19,8 @@ pub fn now() -> String {
 }
 /// Keyboard shortcuts of this app. The two global ones, `global` for the match window and
 /// `profile` for the profile window, are bound by the operating system or the desktop portal;
-/// the others are read by the page itself on both platforms.
+/// the others are read by the page itself on both platforms, and on Windows are also bound
+/// globally while the match window is up over the game without the keyboard (`desktop`).
 pub const SHORTCUT_NAMES: [&str; 8] = [
     "global",
     "profile",
