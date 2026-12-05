@@ -36,6 +36,9 @@ User-visible changes. Dates are when the change landed; 0.5.0 is the first binar
 
 ### Fixed
 
+- Secondary text (`--faint`) now meets WCAG AA contrast, hover states stay in the cool slate-blue
+  palette, destructive buttons visibly react on hover, and bold Cyrillic text uses the 700 weight
+  of Fira Sans Condensed.
 - **Manual draft**, **Manual roster**, and **GSI diagnostics** now show plain titles with a back
   link to their parent screen, and **GSI diagnostics** displays the active overlay shortcut
   instead of a fixed `Alt + Num 5`.
