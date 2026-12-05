@@ -126,7 +126,7 @@ export function SuggestionTip({ row, weight }: { row: PositionSuggestion; weight
       rows={[
         ['Against opponents', signed(row.counter)],
         [`With allies (${weight}%)`, signed(row.synergy)],
-        ['Hero win rate', signed(row.strength)],
+        ['Hero win rate', signed(row.winRateScore)],
         ...(row.bias ? [['Your preference (ranking only)', signed(row.bias)] as [string, string]] : []),
         ['Win rate in position', `${formatDecimal(row.base)}%`],
         ['Known pairs', `${row.coverage} of ${row.expected}`],

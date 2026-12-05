@@ -31,7 +31,7 @@ const row = (id: number, score: number, synergy = 0): PositionSuggestion => ({
   base: 50,
   counter: score - synergy,
   synergy,
-  strength: 0,
+  winRateScore: 0,
   games: 1000,
   coverage: 1,
   expected: 1,
@@ -105,8 +105,8 @@ describe('hero bias with the hero win rate in the score', () => {
     expect(result[5][1].bias).toBeCloseTo(strong, 10);
     // The statistics part, win rate included, is untouched by the bias.
     for (const r of result[5]) {
-      expect(r.score - r.bias).toBeCloseTo(r.counter + r.synergy + r.strength, 10);
-      expect(r.strength).toBe(plain[5].find((p) => p.hero.id === r.hero.id)!.strength);
+      expect(r.score - r.bias).toBeCloseTo(r.counter + r.synergy + r.winRateScore, 10);
+      expect(r.winRateScore).toBe(plain[5].find((p) => p.hero.id === r.hero.id)!.winRateScore);
     }
   });
 });

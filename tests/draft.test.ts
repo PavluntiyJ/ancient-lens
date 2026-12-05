@@ -88,8 +88,8 @@ it('colours the displayed win rate rather than making every value green', () => 
 it('weights synergy without shrinking each pair', () => {
   // Both heroes win exactly 50% in position 5, so the win rate part is 0 and the score is pairs only.
   const rows = scorePositions(heroes, data, [2], [1])[5];
-  expect(rows.find((row) => row.hero.id === 3)).toMatchObject({ score: 3, strength: 0 });
-  expect(rows.find((row) => row.hero.id === 4)).toMatchObject({ score: 4, strength: 0 });
+  expect(rows.find((row) => row.hero.id === 3)).toMatchObject({ score: 3, winRateScore: 0 });
+  expect(rows.find((row) => row.hero.id === 4)).toMatchObject({ score: 4, winRateScore: 0 });
   expect(rows[0].hero.id).toBe(4);
   expect(scorePositions(heroes, data, [2], [1], [], 0)[5][0].hero.id).toBe(3);
 });
@@ -120,16 +120,16 @@ describe('hero win rate in the score', () => {
     // 900 of 1000 is 90% raw, shrunk to 50 + 40 × 1000 / 1290 = 81.0078; × 0.2 = 8 × 1000 / 1290 = 6.2016.
     const strength = (8 * 1000) / 1290;
     expect(hero3.base).toBe(90);
-    expect(hero3.strength).toBeCloseTo(strength, 10);
+    expect(hero3.winRateScore).toBeCloseTo(strength, 10);
     // Pairs: counter 3 (hero 1 loses 3 points to hero 3), synergy 0 (ally pair of 0).
     expect(hero3).toMatchObject({ counter: 3, synergy: 0 });
     expect(hero3.score).toBeCloseTo(3 + strength, 10);
     // Hero 4 wins exactly 50%: pairs only (counter 0 + synergy 8 × 0.5), and it now trails hero 3.
-    expect(rows.find((row) => row.hero.id === 4)).toMatchObject({ score: 4, strength: 0 });
+    expect(rows.find((row) => row.hero.id === 4)).toMatchObject({ score: 4, winRateScore: 0 });
     expect(rows.map((row) => row.hero.id)).toEqual([3, 4]);
     // A losing hero is penalised: 450 of 1000 → 0.2 × (50 − 5 × 1000 / 1290 − 50) = −0.7752.
     const losing = scorePositions(heroes, withWins({ 4: 450 }), [2], [1])[5].find((row) => row.hero.id === 4)!;
-    expect(losing.strength).toBeCloseTo(-(0.2 * 5 * 1000) / 1290, 10);
+    expect(losing.winRateScore).toBeCloseTo(-(0.2 * 5 * 1000) / 1290, 10);
     expect(losing.score).toBeCloseTo(4 - 1000 / 1290, 10);
   });
   it('ranks the stronger hero first when the pair evidence is equal', () => {
@@ -162,8 +162,8 @@ describe('hero win rate in the score', () => {
     const input = withWins({ 3: 900 });
     const raw = scorePositions(heroes, { ...input, rawPairs: true }, [], [1])[5].find((row) => row.hero.id === 3)!;
     const shrunk = scorePositions(heroes, { ...input, rawPairs: false }, [], [1])[5].find((row) => row.hero.id === 3)!;
-    expect(raw.strength).toBeCloseTo((8 * 1000) / 1290, 10);
-    expect(shrunk.strength).toBe(raw.strength);
+    expect(raw.winRateScore).toBeCloseTo((8 * 1000) / 1290, 10);
+    expect(shrunk.winRateScore).toBe(raw.winRateScore);
     // The pair part differs (n / (n + 1300) of 3 points), the win rate part does not.
     expect(raw.counter).toBe(3);
     expect(shrunk.counter).toBeCloseTo((3 * 1000) / 2300, 10);

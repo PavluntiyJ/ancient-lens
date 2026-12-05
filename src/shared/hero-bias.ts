@@ -27,10 +27,10 @@ export const BIAS_STEP_POINTS: Record<BiasStrength, number> = { light: 0.75, med
 /**
  * The gap that Strong stands for. Shrunk pair advantages are small, so no fixed number of
  * points fits every draft and rank: about 0.7 pp on all ranks and 0.4 pp on Divine (measured
- * on pair advantages alone; the hero's own win rate in the score, `strength`, widens it a
+ * on pair advantages alone; the hero's own win rate in the score, `winRateScore`, widens it a
  * little). The gap is therefore measured on the suggestions themselves: the best hero's score
  * minus the score of the `rank`-th best (the last one when fewer exist), each hero counted
- * once. The scores include `strength` but no bias.
+ * once. The scores include `winRateScore` but no bias.
  * Clamped, so an odd draft cannot make the bias vanish or dominate:
  * - `min` 0.2 pp is `MATCHUP_EVEN`, the size below which the app calls a pair even; a
  *   draft with a flatter list has no real ordering that a bias would be moving.

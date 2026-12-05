@@ -17,7 +17,7 @@ it('explains every candidate score in a fixed 5v5, including missing pairs and r
       ...calculated,
       base: 50,
       games: 1000,
-      strength: 0,
+      winRateScore: 0,
     });
   }
   const noSynergy = scorePositions(heroes, fixture, allies, enemies, [14], 0);
@@ -37,7 +37,7 @@ it('adds the shrunk win rate of the position to a fixture score as a separate pa
   // Hero 12 vs the five enemies: counter 1 (no synergy weight). 600 of 1000 is 60% raw;
   // shrunk 50 + 10 × 1000 / 1290; weighted 0.2: 2 × 1000 / 1290 = 1.5504.
   expect(row).toMatchObject({ counter: 1, synergy: 0, base: 60 });
-  expect(row.strength).toBeCloseTo(2000 / 1290, 10);
+  expect(row.winRateScore).toBeCloseTo(2000 / 1290, 10);
   expect(row.score).toBeCloseTo(1 + 2000 / 1290, 10);
   // Hero 13 has the same pairs-only score 1 as before and now trails hero 12 for position 5.
   expect(scorePositions(heroes, data, allies, enemies, [14], 0)[5].map((item) => item.hero.id)).toEqual([12, 13]);

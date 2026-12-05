@@ -19,12 +19,12 @@ export type DraftData = {
   positions: PositionStat[];
   matchups: { heroId: number; vs: HeroPair[]; with: HeroPair[] }[];
   /** Tests of the plain formula only: use provider pairs without shrinkage. The position
-   * win rate behind `strength` is always shrunk, so this does not change it. */
+   * win rate behind `winRateScore` is always shrunk, so this does not change it. */
   rawPairs?: boolean;
 };
 export type PositionSuggestion = {
   hero: Hero;
-  /** Counter + synergy + strength + bias: the number suggestions are sorted by. */
+  /** Counter + synergy + winRateScore + bias: the number suggestions are sorted by. */
   score: number;
   /** The user's hero preference (Settings → Hero bias) already inside `score`: 0 from
    * `scorePositions`, set by `applyHeroBias`. Counter and synergy never include it. */
@@ -35,9 +35,9 @@ export type PositionSuggestion = {
   base: number;
   counter: number;
   synergy: number;
-  /** The hero's own strength in the position, `WIN_RATE_WEIGHT` × (shrunk win rate − 50),
+  /** The hero's own win rate in the position as score points, `WIN_RATE_WEIGHT` × (shrunk win rate − 50),
    * already inside `score`. It is not a pair, so it never makes a hero without pairs eligible. */
-  strength: number;
+  winRateScore: number;
   games: number;
   coverage: number;
   expected: number;
@@ -299,14 +299,14 @@ export function scorePositions(
         }, 0) / allyIds.length
       : 0;
     const base = (row.winCount / row.matchCount) * 100;
-    const strength = WIN_RATE_WEIGHT * (shrunkWinRate(row.winCount, row.matchCount) - 50);
+    const winRateScore = WIN_RATE_WEIGHT * (shrunkWinRate(row.winCount, row.matchCount) - 50);
     result[position].push({
       hero,
       base,
       counter,
       synergy,
-      strength,
-      score: counter + synergy + strength,
+      winRateScore,
+      score: counter + synergy + winRateScore,
       bias: 0,
       games: row.matchCount,
       coverage: against.length + together.length,

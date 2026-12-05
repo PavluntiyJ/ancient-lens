@@ -57,7 +57,7 @@ it('breaks a suggestion score into its parts', () => {
         base: 51.2,
         counter: 0.8,
         synergy: 0.5,
-        strength: 0.23,
+        winRateScore: 0.23,
         games: 12000,
         coverage: 4,
         expected: 5,
