@@ -23,6 +23,14 @@
   src: url('./fonts/fira-sans-condensed-cyrillic-600-normal.woff2') format('woff2');
   unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
 }
+@font-face {
+  font-family: 'Fira Sans Condensed';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('./fonts/fira-sans-condensed-cyrillic-700-normal.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
 /* Saira Semi Condensed (OFL, @fontsource 5.3.0, latin only): digits and Latin.
    Cyrillic player names and user notes fall back to Fira Sans Condensed. */
 @font-face {
@@ -74,13 +82,13 @@
   --surface: #0f1420;
   --raised: #182235;
   --elevated: #141c2a;
-  --sunken: #020617;
+  --sunken: #080c15;
   --line: #bac5d41f;
   --line-strong: #bac5d433;
   --text: #fffffff2;
   --text-2: #bac5d4d9;
   --muted: #bac5d499;
-  --faint: #64748b;
+  --faint: #7f91aa;
   --heading: #58b4e3;
   --gold: #facc15;
   --gold-soft: #facc1522;
@@ -119,7 +127,7 @@
   /* Surfaces, rows and lines. */
   --selected: #13243a;
   --card-row: #1a2233;
-  --option-hover: #2a2e34;
+  --option-hover: #22314a;
   --tooltip-bg: #141c2af7;
   --preview-bg: #101724fa;
   --line-faint: #bac5d40f;
@@ -136,11 +144,13 @@
   --primary-top: #2f8fc9;
   --primary-bottom: #0284c7;
   --primary-hover: #38a0dc;
-  --secondary-hover-line: #555b63;
-  --secondary-hover-bg: #262a30;
+  --secondary-hover-line: #4a607e;
+  --secondary-hover-bg: #202d44;
   --danger-bg: #4a221d;
   --danger-text: #f3b3a7;
-  --input-hover-line: #4a5058;
+  --danger-hover-bg: #632d26;
+  --danger-hover-line: #b45a4f;
+  --input-hover-line: #435978;
   --close-hover: #b33a35;
   /* Results and teams. */
   --win-soft: #75e69e;

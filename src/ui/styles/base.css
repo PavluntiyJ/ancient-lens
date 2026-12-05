@@ -249,6 +249,11 @@ input[type='range'] {
 .danger-button {
   background: var(--danger-bg);
   color: var(--danger-text);
+  border: 1px solid transparent;
+}
+.danger-button:hover:not(:disabled) {
+  background: var(--danger-hover-bg);
+  border-color: var(--danger-hover-line);
 }
 .icon-button {
   display: inline-grid;
