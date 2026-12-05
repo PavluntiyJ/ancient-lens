@@ -107,6 +107,7 @@ a {
   font-size: var(--fs-sm);
   line-height: 1.55;
   margin-top: 12px;
+  max-width: 68ch;
 }
 /* Reference win-rate tones: vivid, moderate or plain white */
 .green,

@@ -64,7 +64,7 @@ describe('Settings', () => {
     ]);
   });
 
-  it('lists each connection with its state and a button to its section', () => {
+  it('renders a compact connection status strip with each section', () => {
     const html = renderToStaticMarkup(
       <ConnectionsOverview
         open={() => {}}
@@ -84,13 +84,12 @@ describe('Settings', () => {
         ]}
       />,
     );
-    expect(html).toContain('<li class="connection-row setup">');
-    expect(html).toContain('aria-label="Set up: Dota 2 (GSI)">Set up</button>');
-    expect(html).toContain('class="primary"');
-    expect(html).toContain('aria-label="Open: STRATZ">Open</button>');
+    expect(html).toContain('class="connections-strip"');
+    expect(html).toContain('aria-label="Dota 2 (GSI): Needs setup"');
+    expect(html).toContain('aria-label="STRATZ: Connected"');
     expect(html).toContain('connection-state on');
-    // An empty detail leaves no empty line.
-    expect(html.match(/<small>/g)).toHaveLength(1);
+    // The strip does not repeat long connection explanations inline.
+    expect(html).not.toContain('<small>No events.</small>');
   });
 });
 

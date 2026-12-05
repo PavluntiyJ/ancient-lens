@@ -1,43 +1,94 @@
 /* Settings. */
 
 /* Settings */
-.display-settings {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px 20px;
-  margin-bottom: 12px;
-}
-.display-settings h2 {
-  flex-basis: 100%;
-  margin-bottom: 0 !important;
-}
-.display-settings label {
+.panel-title {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-bottom: 10px;
+}
+.panel-title svg {
+  color: var(--accent);
+}
+.panel-title-badge {
+  margin-left: auto;
+  font-weight: 500;
+}
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.setting-row.setting-row-bare {
+  padding: 0;
+  border-top: 0;
+}
+.setting-row-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.setting-row-stack code.path {
+  margin: 0;
+}
+.setting-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.setting-name {
+  color: var(--text);
+  font-weight: 500;
+}
+.setting-copy .fine-print {
+  margin-top: 0;
+}
+.setting-details summary {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.setting-details .fine-print {
+  margin-top: 6px;
+}
+.setting-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.display-settings {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 12px;
+}
+.display-settings > .panel-title {
+  margin-bottom: 10px;
 }
 .display-settings fieldset {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
+  gap: 10px 18px;
   margin: 0;
   padding: 8px 12px 10px;
   border: 1px solid var(--line-strong);
   border-radius: 4px;
 }
+.display-settings fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .display-settings legend {
   color: var(--muted);
   font-size: var(--fs-sm);
   padding: 0 4px;
-}
-.scale-setting {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  flex-basis: 100%;
-  color: var(--text-2);
 }
 .scale-options {
   display: flex;
@@ -58,14 +109,19 @@
   color: var(--text);
   box-shadow: inset 0 -2px var(--accent);
 }
+.reader-settings > .muted,
+.provider-settings > .muted,
+#settings-window > .muted,
+#settings-data > .muted,
+#settings-updates > .muted,
+.shortcut-settings > .muted {
+  max-width: 68ch;
+  margin-bottom: 10px;
+}
 .provider-settings,
 .reader-settings,
 .stats-preferences {
   margin-bottom: 12px;
-}
-.provider-settings .muted,
-.reader-settings .muted {
-  max-width: 80ch;
 }
 .provider-settings form {
   margin-top: 10px;
@@ -74,55 +130,47 @@
   flex: 1;
   min-width: 200px;
 }
-.reader-settings label,
-.stats-preferences label {
+/* Settings: compact connection status strip, grouped section list, setting rows, labelled stops. */
+.connections-strip {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
-  margin-top: 10px;
-}
-/* Settings: connection overview, grouped section list (a side column on wide windows, a wrapped
-   row on narrow ones), consequence lines right under their option, labelled slider stops. */
-.connections-overview {
   margin-bottom: 16px;
 }
-.connections-overview ul {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.connection-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 132px 96px;
-  align-items: center;
-  gap: 14px;
-  padding: 8px 10px;
-  border-radius: 4px;
-  background: var(--elevated);
-}
-.connection-icon {
+.connection-pill {
   display: inline-flex;
-  padding: 6px;
-  border-radius: 6px;
-  color: var(--accent);
-  background: var(--accent-a15);
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-base);
 }
-.connection-text b {
-  display: block;
+.connection-pill:hover {
+  border-color: var(--secondary-hover-line);
+  background: var(--secondary-hover-bg);
+}
+.connection-pill.setup {
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+}
+.connection-pill-icon {
+  display: inline-flex;
+  color: var(--accent);
+}
+.connection-pill-name {
   font-weight: 500;
 }
-.connection-text small {
+.connection-pill-arrow {
   color: var(--muted);
-  font-size: var(--fs-sm);
 }
 .connection-state {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   color: var(--text-2);
-  font-size: var(--fs-base);
+  font-size: var(--fs-sm);
 }
 .connection-state.on {
   color: var(--radiant);
@@ -135,10 +183,6 @@
 }
 .connection-state.setup .dot {
   background: var(--warn);
-}
-.connection-row button {
-  justify-self: end;
-  min-width: 88px;
 }
 .settings-layout {
   display: grid;
@@ -235,13 +279,6 @@
     padding: 0;
     border-left: 0;
   }
-  .connection-row {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-  .connection-row button {
-    grid-column: 2 / -1;
-    justify-self: start;
-  }
 }
 .stats-preferences .fine-print,
 .display-settings .fine-print,
@@ -249,13 +286,17 @@
   margin-top: 2px;
 }
 .synergy-setting {
-  display: grid;
-  justify-items: start;
-  gap: 2px;
-  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
 }
-.synergy-setting label {
-  margin-top: 0;
+.synergy-setting .setting-row {
+  width: 100%;
+}
+.synergy-setting > label:not(.setting-row) {
+  color: var(--text);
+  font-weight: 500;
 }
 .synergy-setting input[type='range'] {
   width: 260px;
@@ -421,6 +462,9 @@ label.unavailable > input {
 }
 .fine-print.reason {
   color: var(--text-2);
+}
+.release-status-row .release-status {
+  margin: 0;
 }
 .keycaps {
   display: inline-flex;

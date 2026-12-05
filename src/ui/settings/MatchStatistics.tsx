@@ -1,3 +1,4 @@
+import { BarChart3 } from 'lucide-react';
 import { MIN_WIN_RATE } from '../../shared/draft';
 import { HeroBiasSettings } from './HeroBias';
 import { rankBrackets, type BracketSetting } from '../../shared/rank-bracket';
@@ -24,48 +25,64 @@ export function MatchStatisticsSettings({ suggestions }: { suggestions?: boolean
   const rankBracket = useRankBracket();
   return (
     <section className="panel stats-preferences" id="settings-statistics">
-      <h2>Match statistics</h2>
-      <label>
+      <h2 className="panel-title">
+        <BarChart3 size={16} aria-hidden="true" />
+        Match statistics
+      </h2>
+      <label className="setting-row">
+        <span className="setting-copy">
+          <span className="setting-name">Include Turbo</span>
+          <span className="fine-print">
+            Adds Turbo games to roster statistics and the profile table. Reloads roster statistics.
+          </span>
+        </span>
         <input
           type="checkbox"
           checked={statsFilter.mode === 'all'}
           onChange={(event) => setIncludeTurbo(event.target.checked)}
-        />{' '}
-        Include Turbo
+        />
       </label>
-      <p className="fine-print">
-        Adds Turbo games to roster statistics and the profile table. Reloads roster statistics.
-      </p>
-      <label>
+      <label className="setting-row">
+        <span className="setting-copy">
+          <span className="setting-name">Ranked statistics only</span>
+          <span className="fine-print">
+            Leaves unranked matchmaking out of roster statistics; the profile keeps its own filters.
+          </span>
+        </span>
         <input
           type="checkbox"
           checked={statsFilter.rankedOnly}
           onChange={(event) => setRankedOnly(event.target.checked)}
-        />{' '}
-        Ranked statistics only
+        />
       </label>
-      <p className="fine-print">
-        Leaves unranked matchmaking out of roster statistics; the profile keeps its own filters. Reloads roster
-        statistics.
-      </p>
-      <label className="field-label">
-        Rank for hero statistics
-        <select value={rankBracket} onChange={(event) => setRankBracket(event.target.value as BracketSetting)}>
-          <option value="auto">Automatic</option>
-          {rankBrackets.map((bracket) => (
-            <option key={bracket.id} value={bracket.id}>
-              {bracket.name}
-            </option>
-          ))}
-          <option value="ALL">All ranks</option>
-        </select>
-      </label>
-      <p className="fine-print">
-        Matchups, pick recommendations and meta picks use STRATZ statistics of this rank. Automatic follows the median
-        rank of the match's players, or your own rank when they are unknown, and keeps it for the match. Divine and
-        Immortal are one group in STRATZ. A narrow rank has fewer games, so rare pairs show less data.
-      </p>
-      <div className={`synergy-setting${suggestions === false ? ' disabled' : ''}`}>
+      <div className="setting-row-stack">
+        <label className="setting-row setting-row-bare">
+          <span className="setting-copy">
+            <span className="setting-name">Rank for hero statistics</span>
+            <span className="fine-print">
+              STRATZ rank bracket used for matchups, pick recommendations, and meta picks.
+            </span>
+          </span>
+          <select value={rankBracket} onChange={(event) => setRankBracket(event.target.value as BracketSetting)}>
+            <option value="auto">Automatic</option>
+            {rankBrackets.map((bracket) => (
+              <option key={bracket.id} value={bracket.id}>
+                {bracket.name}
+              </option>
+            ))}
+            <option value="ALL">All ranks</option>
+          </select>
+        </label>
+        <details className="setting-details">
+          <summary>How automatic rank works</summary>
+          <p className="fine-print">
+            Automatic follows the median rank of the match's players, or your own rank when they are unknown, and keeps
+            it for the match. Divine and Immortal are one group in STRATZ. A narrow rank has fewer games, so rare pairs
+            show less data.
+          </p>
+        </details>
+      </div>
+      <div className={`setting-row-stack synergy-setting${suggestions === false ? ' disabled' : ''}`}>
         <label htmlFor="synergy-weight">Synergy weight: {synergyWeight}%</label>
         <input
           id="synergy-weight"
@@ -105,16 +122,21 @@ export function MatchStatisticsSettings({ suggestions }: { suggestions?: boolean
             : 'How much allies count in pick suggestions and the Lanes total. Re-scores loaded data without reloading.'}
         </p>
       </div>
-      <div className={`synergy-setting${suggestions === false ? ' disabled' : ''}`}>
-        <label className={suggestions === false ? 'disabled' : undefined}>
+      <div className={`setting-row-stack synergy-setting${suggestions === false ? ' disabled' : ''}`}>
+        <label className={`setting-row setting-row-bare${suggestions === false ? ' disabled' : ''}`}>
+          <span className="setting-copy">
+            <span className="setting-name">Minimum hero win rate for suggestions: {minWinRate.value}%</span>
+            <span className="fine-print" id="min-win-rate-note">
+              Hides suggested heroes whose win rate in that position is not above the threshold.
+            </span>
+          </span>
           <input
             type="checkbox"
             checked={minWinRate.enabled}
             disabled={suggestions === false}
             aria-describedby="min-win-rate-note"
             onChange={(event) => setMinWinRate({ ...minWinRate, enabled: event.target.checked })}
-          />{' '}
-          Minimum hero win rate for suggestions: {minWinRate.value}%
+          />
         </label>
         <input
           type="range"
@@ -141,9 +163,6 @@ export function MatchStatisticsSettings({ suggestions }: { suggestions?: boolean
             </button>
           ))}
         </div>
-        <p className="fine-print" id="min-win-rate-note">
-          Hides suggested heroes whose win rate in that position is not above the threshold. Off by default.
-        </p>
       </div>
       <HeroBiasSettings suggestions={suggestions} />
     </section>

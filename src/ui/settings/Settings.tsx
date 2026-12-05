@@ -159,7 +159,7 @@ export function Settings({
           </SettingsGroup>
           <SettingsGroup id="data" name="Data">
             <DataSettings info={info} />
-            <UpdateSettings local={local} update={update} release={release} />
+            <UpdateSettings info={info} local={local} update={update} release={release} />
           </SettingsGroup>
         </div>
       </div>

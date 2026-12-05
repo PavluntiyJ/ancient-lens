@@ -61,7 +61,7 @@ await scenario(
     const appInfo = await call('getInfo');
     if (appInfo.shortcut)
       assert.ok(
-        await execute('return document.querySelectorAll("#settings-window kbd").length >= 2'),
+        await execute('return document.querySelectorAll("#settings-shortcuts kbd").length >= 2'),
         'Shortcut keycaps',
       );
     const windowOption = (label) =>
