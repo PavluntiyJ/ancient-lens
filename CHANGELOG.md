@@ -27,6 +27,9 @@ User-visible changes. Dates are when the change landed; 0.5.0 is the first binar
 
 ### Fixed
 
+- **Manual draft**, **Manual roster**, and **GSI diagnostics** now show plain titles with a back
+  link to their parent screen, and **GSI diagnostics** displays the active overlay shortcut
+  instead of a fixed `Alt + Num 5`.
 - On Windows the analysis panel keys (`Alt+←/→`, `Shift+←/→`, `Alt+↑/↓`) work while the
   match window is up over the game. Before, they reached the game unless the window had been
   given the keyboard first. The game gets them back when the window is hidden or minimized.

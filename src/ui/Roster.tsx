@@ -4,9 +4,10 @@ import { CountryFlag } from './PlayerIdentity';
 import { PlayerLinks } from './PlayerLinks';
 import { accountId, formatDecimal, rankName, type Note, type PlayerResult } from '../shared/domain';
 import { api, errorMessage, Notice, number, PageHeading } from './App';
+import { pageName, parentPage } from './HeaderNav';
 
 type Slot = { input: string; result?: PlayerResult; error?: string; loading?: boolean };
-export function Roster({ active, notes }: { active: boolean; notes: Note[] }) {
+export function Roster({ active, notes, back }: { active: boolean; notes: Note[]; back?(): void }) {
   const [slots, setSlots] = useState<Slot[]>(Array.from({ length: 10 }, () => ({ input: '' })));
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
@@ -36,8 +37,8 @@ export function Roster({ active, notes }: { active: boolean; notes: Note[] }) {
   return (
     <>
       <PageHeading
-        eyebrow="02 / AFTER THE DRAFT"
-        title="Ten players. More context."
+        back={back ? { label: pageName(parentPage.roster!), onClick: back } : undefined}
+        title="Manual roster"
         description="Public history, rank, and your notes for every player in the match."
       />
       <Notice>
