@@ -110,11 +110,7 @@ export function Settings({
   ];
   return (
     <>
-      <PageHeading
-        eyebrow="YOUR APP"
-        title="Settings"
-        description="Game connection, local data, and platform features."
-      />
+      <PageHeading title="Settings" description="Game connection, local data, and platform features." />
       <ConnectionsOverview rows={rows} open={(id) => showSection(id)} />
       <div className="settings-layout">
         <nav className="settings-sections" aria-label="Settings sections">

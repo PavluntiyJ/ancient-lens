@@ -15,7 +15,8 @@ export type Page = (typeof pages)[number]['id'];
 const headerPages: Page[] = ['home', 'profile', 'items', 'notes', 'settings'];
 // The tools have no header icon: they open from the screen that needs them, and the icon of
 // that screen stays lit while they are open.
-const parentPage: Partial<Record<Page, Page>> = { draft: 'home', roster: 'home', live: 'settings' };
+export const parentPage: Partial<Record<Page, Page>> = { draft: 'home', roster: 'home', live: 'settings' };
+export const pageName = (id: Page) => pages.find((item) => item.id === id)!.name;
 
 export function HeaderNav({ page, open }: { page: Page; open(page: Page): void }) {
   const lit = parentPage[page] ?? page;
