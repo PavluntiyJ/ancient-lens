@@ -32,7 +32,7 @@
   --wide-row: min((100cqw / var(--zoom, 1) - 84px - 32px) / 2, (100cqh / var(--zoom, 1) - 110px) * 2.2);
   background: linear-gradient(180deg, var(--raised), var(--surface) 70px);
   border: 1px solid var(--line-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-panel);
   box-shadow: 0 2px 10px var(--shadow-soft);
 }
 .analysis-panel > h2 {
@@ -165,8 +165,15 @@
 .situational-build {
   padding: 22px;
   border: 1px solid var(--line-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-panel);
   background: linear-gradient(180deg, var(--raised), var(--surface) 100px);
+}
+.standard-build-choices {
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.standard-build-choices small {
+  color: var(--muted);
 }
 .situational-build {
   margin-top: 18px;
@@ -197,7 +204,7 @@
   text-align: center;
   background: var(--sunken);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 .standard-items img {
   width: 80px;

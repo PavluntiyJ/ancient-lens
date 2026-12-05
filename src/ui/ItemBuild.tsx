@@ -95,7 +95,7 @@ export function ItemBuild({
               Popular equipment observed together on {name(context.heroId)}. Independent of this draft.
             </p>
             {builds.length > 1 && (
-              <div className="standard-build-choices" role="tablist" aria-label="Standard build variants">
+              <div className="segmented standard-build-choices" role="tablist" aria-label="Standard build variants">
                 {builds.map((variant, index) => (
                   <button
                     key={index}

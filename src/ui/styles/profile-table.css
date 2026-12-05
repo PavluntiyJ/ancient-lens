@@ -12,7 +12,7 @@
   overflow: auto;
   background: var(--surface);
   border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  border-radius: var(--radius-panel);
   box-shadow: 0 8px 24px var(--shadow);
   color: var(--text);
 }
@@ -150,6 +150,9 @@
 }
 .profile-table th[aria-sort] button {
   color: var(--accent-light);
+}
+.profile-table th[data-column='gold_per_min'] button {
+  color: var(--gold);
 }
 .profile-table th button {
   display: inline-flex;

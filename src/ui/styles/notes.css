@@ -8,43 +8,6 @@
   margin-left: 4px;
 }
 
-.profile-table th[data-column='gold_per_min'] button {
-  color: var(--gold);
-}
-
-.standard-build-choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 12px 0;
-}
-.standard-build-choices button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 5px;
-}
-.standard-build-choices button[aria-selected='true'] {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.standard-build-choices small {
-  color: var(--muted);
-}
-
-.profile-identity-status .icon-button {
-  flex: none;
-  width: 20px;
-  height: 20px;
-}
-.profile-account-pick > span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 /* Notes of a player in a match card (NoteEditor.tsx): newest first, "Add note" on top. */
 .note-thread {
   display: flex;
@@ -210,20 +173,6 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-.notes-page .chip {
-  padding: 5px 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-2);
-  font-size: var(--fs-base);
-  cursor: pointer;
-}
-.notes-page .chip[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
-  color: var(--accent-light);
-}
 .notes-start {
   align-self: flex-start;
 }
@@ -324,7 +273,7 @@
   gap: 2px;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--bg);
 }
 .notes-met span {
@@ -347,7 +296,7 @@
   gap: 8px;
   padding: 12px;
   border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--bg);
 }
 .notes-compose textarea {

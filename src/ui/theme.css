@@ -111,6 +111,7 @@
   --hero-bad-rgb: 239, 68, 68;
   --warn: #facc15;
   --radius: 6px;
+  --radius-panel: 8px;
   --font: 'Saira Semi Condensed', 'Fira Sans Condensed', 'Segoe UI', system-ui, sans-serif;
 
   /* A role for every colour the components use. A new colour gets a role here, not a
@@ -174,11 +175,14 @@
   --band-6: #d1a3ff;
   --band-low-bg: #ff3b3b24;
   --band-top-bg: #a855f72e;
-  /* Match table column groups. */
-  --group-period: #c4b5fd;
-  --group-period-bg: #a78bfa14;
-  --group-total: #fde68a;
-  --group-total-bg: #facc1510;
+  /* Match table column groups: neutral slate for baseline all-time, soft slate-blue for period,
+     accent for the current hero. */
+  --group-player: var(--text-2);
+  --group-player-bg: var(--overlay-faint);
+  --group-period: #9eb7d6;
+  --group-period-bg: #58b4e30f;
+  --group-total: var(--accent-light);
+  --group-total-bg: var(--accent-a15);
   /* Hero attributes in the hero picker. */
   --attr-str: #eaa08c;
   --attr-str-bg: #43281f;

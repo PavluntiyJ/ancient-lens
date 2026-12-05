@@ -58,6 +58,15 @@
   gap: 6px;
   margin-top: 6px;
 }
+.profile-identity-status .icon-button {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.profile-account-pick > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .profile-name .profile-menu-trigger {
   font: inherit;
   height: auto;
@@ -542,25 +551,10 @@
   border-bottom: 1px solid var(--line);
 }
 .profile-segments {
-  display: inline-flex;
   height: 30px;
-  overflow: hidden;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
 }
 .profile-segments button {
   padding: 0 10px;
-  font-size: var(--fs-base);
-  color: var(--muted);
-  border-right: 1px solid var(--line);
-}
-.profile-segments button:last-child {
-  border-right: 0;
-}
-.profile-segments button[aria-pressed='true'] {
-  color: var(--text);
-  background: var(--raised);
-  box-shadow: inset 0 -2px 0 var(--accent);
 }
 .profile-control,
 .profile-bar .profile-menu-trigger {

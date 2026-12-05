@@ -132,7 +132,7 @@ export function Notes({ local, update, focus }: LocalProps & { focus?: { id: str
             <button
               key={item.id}
               type="button"
-              className="chip"
+              className="choice-chip"
               aria-pressed={filter === item.id}
               onClick={() => setFilter(item.id)}
             >
@@ -302,7 +302,7 @@ function Dossier({
                 <span className="muted">Attach to</span>
                 <button
                   type="button"
-                  className="chip"
+                  className="choice-chip"
                   aria-pressed={attach === 'last'}
                   onClick={() => setAttach('last')}
                 >
@@ -311,7 +311,7 @@ function Dossier({
                 </button>
                 <button
                   type="button"
-                  className="chip"
+                  className="choice-chip"
                   aria-pressed={attach === 'none'}
                   onClick={() => setAttach('none')}
                 >

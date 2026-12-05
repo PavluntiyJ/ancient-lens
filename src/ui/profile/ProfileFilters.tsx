@@ -328,7 +328,7 @@ export function FilterBar({
   );
   return (
     <div className="profile-bar">
-      <span className="profile-segments" role="group" aria-label="Period">
+      <span className="segmented profile-segments" role="group" aria-label="Period">
         {([7, 30, 90, 0] as const).map((days) =>
           segment(days, view.days, days ? `${days}d` : 'All', () => change({ days })),
         )}
@@ -348,7 +348,7 @@ export function FilterBar({
             </option>
           ))}
       </select>
-      <span className="profile-segments" role="group" aria-label="Result">
+      <span className="segmented profile-segments" role="group" aria-label="Result">
         {segment('all', view.result, 'All', () => change({ result: 'all' }))}
         {segment('win', view.result, 'Wins', () => change({ result: 'win' }))}
         {segment('loss', view.result, 'Losses', () => change({ result: 'loss' }))}

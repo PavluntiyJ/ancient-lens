@@ -19,6 +19,10 @@ User-visible changes. Dates are when the change landed; 0.5.0 is the first binar
 
 ### Changed
 
+- Segmented controls, filter chips, and panel radii (`6px` for controls and `8px` for panels)
+  now share one visual language across Settings, Profile, Item build, Meta picks, and Notes,
+  and match table group headers use a calm neutral-slate and accent hierarchy instead of
+  purple and yellow.
 - The analysis panels under the match table now show short named view tabs (`Matchups`, `Lanes`,
   `Rad picks`, `Dire picks`, `Meta`, `vs Dire`, `vs Rad` / `Your picks`, `Counters`) instead of
   anonymous dots, keeping the full panel names for tooltips and screen readers.

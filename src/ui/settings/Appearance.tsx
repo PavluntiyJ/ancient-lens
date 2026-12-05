@@ -18,7 +18,7 @@ export function AppearanceSettings() {
             Scales the whole window. The match screen still shrinks itself to fit, down to 90%.
           </span>
         </span>
-        <div className="scale-options" role="group" aria-labelledby="scale-label">
+        <div className="segmented scale-options" role="group" aria-labelledby="scale-label">
           {displayScales.map((value) => (
             <button
               key={value}

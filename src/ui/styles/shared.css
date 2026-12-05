@@ -4,7 +4,7 @@
 .panel {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-panel);
   padding: 16px 18px;
   min-width: 0;
 }
@@ -50,7 +50,7 @@
   margin-bottom: 12px;
   border: 1px solid var(--line-strong);
   border-left: 3px solid var(--accent);
-  border-radius: 4px;
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--text-2);
   font-size: var(--fs-base);
@@ -119,7 +119,7 @@
   padding: 12px 14px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-panel);
 }
 .stat > span {
   color: var(--muted);
@@ -305,4 +305,54 @@ td small {
 .player-site-error {
   max-width: 180px;
   font-size: var(--fs-xs);
+}
+
+/* Mutually exclusive choice groups (scale, profile filters, build variants, meta roles). */
+.segmented {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 2px;
+  background: var(--sunken);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+}
+.segmented button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--muted);
+  font-size: var(--fs-base);
+  white-space: nowrap;
+}
+.segmented button:hover:not(:disabled) {
+  color: var(--text);
+}
+.segmented button:is([aria-pressed='true'], [aria-selected='true']) {
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* Toggleable filter and option chips. */
+.choice-chip {
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-base);
+  cursor: pointer;
+}
+.choice-chip:hover {
+  border-color: var(--secondary-hover-line);
+  color: var(--text);
+}
+.choice-chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-a15);
+  color: var(--accent-light);
 }
