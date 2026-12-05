@@ -152,7 +152,7 @@ article.player-card {
   margin-bottom: 8px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-panel);
 }
 .player-card-input {
   display: flex;
@@ -354,7 +354,7 @@ article.player-card {
   flex-direction: column;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-panel);
   box-shadow: 0 8px 24px var(--shadow);
   color: var(--text);
 }
@@ -498,18 +498,11 @@ article.player-card {
 }
 .meta-roles {
   display: flex;
-  gap: 6px;
+  width: 100%;
 }
 .meta-roles button {
   flex: 1;
   padding: 5px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: var(--surface);
-}
-.meta-roles button[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--raised);
 }
 .meta-panel h3 {
   margin: 8px 0;

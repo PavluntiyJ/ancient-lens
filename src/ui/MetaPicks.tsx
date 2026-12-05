@@ -20,7 +20,7 @@ export function MetaPicks({
   const [position, setPosition] = useState<Position>(1);
   return (
     <div className="meta-panel">
-      <div className="meta-roles" role="group" aria-label="Meta picks position">
+      <div className="segmented meta-roles" role="group" aria-label="Meta picks position">
         {rankedRoles.map((role) => (
           <button
             key={role.id}
