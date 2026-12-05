@@ -4,6 +4,12 @@ User-visible changes. Dates are when the change landed; 0.5.0 is the first binar
 
 ## Unreleased
 
+## 0.10.0 — December 5, 2026
+
+Hero bias and shrunk hero win rate for draft pick suggestions, per-panel recommendation lanes, a
+Type column with party size in profile history, bug-report logging, Windows panel keys over the
+game, and a visual polish pass across the header, Settings, analysis panels, and controls.
+
 ### Added
 
 - **Settings → Match statistics → Hero bias**: a list of heroes you prefer or avoid, each with its
