@@ -75,6 +75,8 @@ export function analysisPages({
   const suggestionPage = (team: 'radiant' | 'dire'): AnalysisPage => ({
     id: `suggest-${team}`,
     name: team === selfTeam ? 'Picks for your team' : `Picks for ${teamName(team)}`,
+    shortName: team === selfTeam ? 'Your picks' : team === 'radiant' ? 'Rad picks' : 'Dire picks',
+    tone: team,
     title:
       team === selfTeam ? (
         <>
@@ -105,6 +107,8 @@ export function analysisPages({
   const counterPage = (team: 'radiant' | 'dire'): AnalysisPage => ({
     id: `counters-${team}`,
     name: `Counter picks against ${teamName(team)}`,
+    shortName: selfTeam ? 'Counters' : team === 'dire' ? 'vs Dire' : 'vs Rad',
+    tone: team,
     title: <>Counter picks against {teamLabel(team)}</>,
     body: (
       <CounterPicks
@@ -120,12 +124,14 @@ export function analysisPages({
     {
       id: 'matchups',
       name: 'Hero matchups',
+      shortName: 'Matchups',
       title: 'Hero matchups',
       body: <HeroMatchups data={draftData} radiant={draftSlots.radiant} dire={draftSlots.dire} heroes={heroes} />,
     },
     {
       id: 'lanes',
       name: 'Lanes',
+      shortName: 'Lanes',
       title: 'Lanes',
       body: <LaneSummaryPanel summary={lanes} heroes={heroes} weight={synergyWeight} note={draftDataNote(draftData)} />,
     },
@@ -134,6 +140,7 @@ export function analysisPages({
     {
       id: 'meta',
       name: 'Meta',
+      shortName: 'Meta',
       title: 'Meta picks',
       body: <MetaPicks rows={meta} message={adviceMessage} note={draftDataNote(draftData)} />,
     },
