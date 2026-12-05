@@ -1,3 +1,4 @@
+import { Volume2 } from 'lucide-react';
 import { setEncounterSound, setEncounterVolume, useEncounterSound, useEncounterVolume } from '../preferences';
 import { playChime } from '../sound';
 
@@ -6,17 +7,24 @@ export function SoundSettings() {
   const volume = useEncounterVolume();
   return (
     <section className="panel display-settings" id="settings-sound">
-      <h2>Sound</h2>
-      <label>
+      <h2 className="panel-title">
+        <Volume2 size={16} aria-hidden="true" />
+        Sound
+      </h2>
+      <label className="setting-row">
+        <span className="setting-copy">
+          <span className="setting-name">Chime for players with a note</span>
+          <span className="fine-print">
+            Plays two soft notes when a match has someone you wrote a note about, once per player.
+          </span>
+        </span>
         <input type="checkbox" checked={encounterSound} onChange={(e) => setEncounterSound(e.target.checked)} />
-        Chime for players with a note
       </label>
-      <p className="fine-print">
-        Plays two soft notes at 30% of this volume when a match you play or watch has someone you wrote a note about,
-        once per player. Notes are kept on this computer by Dota ID, so private profiles count too.
-      </p>
-      <div className={`synergy-setting${encounterSound ? '' : ' disabled'}`}>
-        <label htmlFor="encounter-volume">Chime volume: {volume}%</label>
+      <div className={`setting-row${encounterSound ? '' : ' disabled'}`}>
+        <label className="setting-copy" htmlFor="encounter-volume">
+          <span className="setting-name">Chime volume: {volume}%</span>
+          <span className="fine-print">Notes are kept on this computer by Dota ID, so private profiles count too.</span>
+        </label>
         <input
           id="encounter-volume"
           type="range"
@@ -32,9 +40,11 @@ export function SoundSettings() {
           onKeyUp={() => playChime('note')}
         />
       </div>
-      <button type="button" className="secondary" onClick={() => playChime('note')}>
-        Play note
-      </button>
+      <div className="setting-actions">
+        <button type="button" className="secondary" onClick={() => playChime('note')}>
+          Play note
+        </button>
+      </div>
     </section>
   );
 }

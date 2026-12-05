@@ -19,10 +19,10 @@ export function DotaConnectionSettings({
   const gsi = useSavedFile(() => api.exportGsi());
   return (
     <section className="panel" id="settings-game">
-      <div className="panel-icon">
-        <Activity />
-      </div>
-      <h2>Connect Dota 2</h2>
+      <h2 className="panel-title">
+        <Activity size={16} aria-hidden="true" />
+        Connect Dota 2
+      </h2>
       <SteamSetupPanel setup={steamSetup} changed={steamChanged}>
         <ol className="setup-steps">
           <li>

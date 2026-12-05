@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Keyboard } from 'lucide-react';
 import { api, errorMessage, Notice } from '../App';
 import { Keycaps } from '../Keycaps';
 import type { LocalState } from '../../shared/domain';
@@ -85,7 +86,10 @@ export function ShortcutSettings({
 
   return (
     <section className="panel shortcut-settings" id="settings-shortcuts">
-      <h2>Shortcuts</h2>
+      <h2 className="panel-title">
+        <Keyboard size={16} aria-hidden="true" />
+        Shortcuts
+      </h2>
       <p className="muted">
         Every key can be changed. Press the new combination; Esc cancels. A combination needs Ctrl, Alt or Shift.
       </p>

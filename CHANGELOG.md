@@ -19,6 +19,10 @@ User-visible changes. Dates are when the change landed; 0.5.0 is the first binar
 
 ### Changed
 
+- **Settings** now opens with a compact connection status strip that jumps to each section,
+  uses one inline-icon heading style and consistent setting rows across panels, lays out
+  **Appearance** and **Sound** options in rows, and shows the platform and version badge under
+  **New versions**.
 - The window header now separates the match status, in-window pages, **My profile** (with a
   separate-window marker), the keyboard toggle pill, and window buttons into distinct zones,
   and hides `Profiles · 0/0 loaded` and the statistics period selector while no match is active.

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { TrendingUp } from 'lucide-react';
 import type { ProviderInfo } from '../../shared/domain';
 import { api, errorMessage, Notice } from '../App';
 import { StratzConnectForm } from '../StratzConnect';
@@ -40,7 +41,10 @@ export function ProviderSettings({ changed }: { changed(): void }) {
   if (!info)
     return (
       <section className="panel provider-settings">
-        <h2>Connect STRATZ</h2>
+        <h2 className="panel-title">
+          <TrendingUp size={16} aria-hidden="true" />
+          Connect STRATZ
+        </h2>
         <p>{error || 'Connecting…'}</p>
       </section>
     );
@@ -63,7 +67,10 @@ export function ProviderSettings({ changed }: { changed(): void }) {
     const connectable = !!info.connectable;
     return (
       <section className="panel provider-settings">
-        <h2>{info.serviceConfigured ? 'STRATZ connection' : 'Connect STRATZ'}</h2>
+        <h2 className="panel-title">
+          <TrendingUp size={16} aria-hidden="true" />
+          {info.serviceConfigured ? 'STRATZ connection' : 'Connect STRATZ'}
+        </h2>
         <p className="muted">{info.status}</p>
         {info.serviceNotice && <Notice error>{info.serviceNotice}</Notice>}
         <p className="fine-print">
@@ -109,7 +116,10 @@ export function ProviderSettings({ changed }: { changed(): void }) {
   }
   return (
     <section className="panel provider-settings">
-      <h2>Connect STRATZ</h2>
+      <h2 className="panel-title">
+        <TrendingUp size={16} aria-hidden="true" />
+        Connect STRATZ
+      </h2>
       <p className="muted">
         STRATZ loads the roster in batches of five players. Get your own API token from stratz.com/api. Without a token,
         OpenDota is used: requests respect its rate limits and rows appear gradually.

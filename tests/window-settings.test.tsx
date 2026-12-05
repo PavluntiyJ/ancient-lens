@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ShortcutSettings } from '../src/ui/settings/ShortcutSettings';
+import { UpdateSettings } from '../src/ui/settings/UpdateSettings';
 import { WindowSettings } from '../src/ui/settings/WindowSettings';
 import { typingTarget } from '../src/ui/WindowFrame';
 import type { AppInfo, LocalState } from '../src/shared/domain';
@@ -76,30 +77,34 @@ describe('shortcut settings', () => {
 });
 
 describe('window settings', () => {
-  it('names both keys and says the game keeps the keyboard', () => {
+  it('points to Shortcuts without duplicating keycaps and shows the platform version badge under Updates', () => {
     const html = renderToStaticMarkup(
       <WindowSettings local={local} update={() => {}} info={info({ overlay: true, tray: true })} />,
     );
-    expect(html).toContain('aria-label="Alt + Num 5"');
-    expect(html).toContain('shows or hides the match window');
-    expect(html).toContain('aria-label="Ctrl + Alt + P"');
-    expect(html).toContain('shows or hides the profile window');
+    expect(html).toContain('Shortcuts above');
+    expect(html).not.toContain('keycaps');
     expect(html).toContain('leaves the keyboard with the game');
+    expect(html).not.toContain('win32 · v0.5.0');
+
+    const updates = renderToStaticMarkup(
+      <UpdateSettings info={info({})} local={local} update={() => {}} release={{ current: '0.5.0', latest: null }} />,
+    );
+    expect(updates).toContain('win32 · v0.5.0');
   });
 
   it('hides for another app by default, where the desktop reports the active window', () => {
-    const checkbox = (html: string) =>
-      /<input type="checkbox"([^>]*)\/>Minimize when you switch to another app/.exec(html)?.[1];
+    const checkbox = (html: string, title: string) =>
+      new RegExp(`${title}.*?<input type="checkbox"([^>]*)\\/>`).exec(html)?.[1];
     const on = renderToStaticMarkup(
       <WindowSettings local={local} update={() => {}} info={info({ overlay: true, autoHide: true })} />,
     );
-    expect(checkbox(on)).toContain('checked=""');
-    expect(checkbox(on)).not.toContain('disabled');
-    expect(on).toContain('clicking the game or these windows keeps them up');
+    expect(checkbox(on, 'Minimize when you switch to another app')).toContain('checked=""');
+    expect(checkbox(on, 'Minimize when you switch to another app')).not.toContain('disabled');
+    expect(on).toContain('clicking Dota or these windows keeps them up');
     const off = renderToStaticMarkup(
       <WindowSettings local={{ ...local, autoHide: false }} update={() => {}} info={info({ autoHide: true })} />,
     );
-    expect(checkbox(off)).not.toContain('checked');
+    expect(checkbox(off, 'Minimize when you switch to another app')).not.toContain('checked');
     const wayland = renderToStaticMarkup(
       <WindowSettings
         local={local}
@@ -107,7 +112,7 @@ describe('window settings', () => {
         info={info({ platform: 'linux', wayland: true, autoHide: false })}
       />,
     );
-    expect(checkbox(wayland)).toContain('disabled');
+    expect(checkbox(wayland, 'Minimize when you switch to another app')).toContain('disabled');
     expect(wayland).toContain('Wayland does not tell applications which window is active');
   });
 
@@ -119,21 +124,21 @@ describe('window settings', () => {
         info={info({ platform: 'linux', wayland: true, autoHide: false, keysOverGame: false, tray: true })}
       />,
     );
-    expect(wayland.match(/<label class="unavailable">/g)).toHaveLength(2);
-    expect(wayland).not.toContain('<label class="disabled">');
-    expect(wayland).toContain('<p class="fine-print reason">Unavailable: Wayland does not tell applications');
-    expect(wayland).toContain('<p class="fine-print">Match data and the rating reader keep working');
+    expect(wayland.match(/<label class="setting-row unavailable">/g)).toHaveLength(2);
+    expect(wayland).not.toContain('class="setting-row disabled"');
+    expect(wayland).toContain('<span class="fine-print reason">Unavailable: Wayland does not tell applications');
+    expect(wayland).toContain('<span class="fine-print">Match data and the rating reader keep working');
   });
 
   it('keeps the window keys to the game by default, where they can be released', () => {
-    const checkbox = (html: string) =>
-      /<input type="checkbox"([^>]*)\/>Window keys only while Dota is in front/.exec(html)?.[1];
+    const checkbox = (html: string, title: string) =>
+      new RegExp(`${title}.*?<input type="checkbox"([^>]*)\\/>`).exec(html)?.[1];
     const on = renderToStaticMarkup(
       <WindowSettings local={local} update={() => {}} info={info({ autoHide: true, keysOverGame: true })} />,
     );
-    expect(checkbox(on)).toContain('checked=""');
-    expect(checkbox(on)).not.toContain('disabled');
-    expect(on).toContain('over any other app they reach that app, whether or not Dota is running');
+    expect(checkbox(on, 'Window keys only while Dota is in front')).toContain('checked=""');
+    expect(checkbox(on, 'Window keys only while Dota is in front')).not.toContain('disabled');
+    expect(on).toContain('pass through to other apps');
     const off = renderToStaticMarkup(
       <WindowSettings
         local={{ ...local, keysOverGame: false }}
@@ -141,7 +146,7 @@ describe('window settings', () => {
         info={info({ keysOverGame: true })}
       />,
     );
-    expect(checkbox(off)).not.toContain('checked');
+    expect(checkbox(off, 'Window keys only while Dota is in front')).not.toContain('checked');
     const portal = renderToStaticMarkup(
       <WindowSettings
         local={local}
@@ -149,11 +154,11 @@ describe('window settings', () => {
         info={info({ platform: 'linux', shortcutTrigger: 'Alt+KP_Begin', keysOverGame: false })}
       />,
     );
-    expect(checkbox(portal)).toContain('disabled');
+    expect(checkbox(portal, 'Window keys only while Dota is in front')).toContain('disabled');
     expect(portal).toContain('your desktop binds these keys for every application');
   });
 
-  it('reports a key another application owns, and the Wayland limits', () => {
+  it('reports Wayland limits without claiming keys are bound', () => {
     const html = renderToStaticMarkup(
       <WindowSettings
         local={local}
@@ -161,7 +166,6 @@ describe('window settings', () => {
         info={info({ platform: 'linux', wayland: true, overlay: false, profileShortcut: false })}
       />,
     );
-    expect(html).toContain('profile window&#x27;s key is unavailable');
     expect(html).toContain('On Wayland the desktop decides');
     expect(html).not.toContain('leaves the keyboard with the game');
   });
