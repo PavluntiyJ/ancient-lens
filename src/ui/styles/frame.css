@@ -53,7 +53,7 @@
   gap: 1px;
 }
 .app-toolbar nav button {
-  width: 36px;
+  width: 33px;
   display: grid;
   place-items: center;
   color: var(--muted);
@@ -67,32 +67,63 @@
   color: var(--accent);
   border-bottom-color: var(--accent);
 }
+.toolbar-sep {
+  width: 1px;
+  height: 16px;
+  align-self: center;
+  margin: 0 3px;
+  background: var(--line-strong);
+  flex-shrink: 0;
+}
+.toolbar-external {
+  position: relative;
+  width: 33px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.toolbar-external:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+.toolbar-external .external-mark {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  opacity: 0.75;
+}
 .app-toolbar > .icon-button {
   align-self: center;
   width: 30px;
   height: 28px;
 }
-/* Lit while the window has the keyboard; otherwise the game keeps it. */
+/* Pill toggle lit while the window has the keyboard; otherwise the game keeps it. */
 .keyboard-button {
-  width: 36px;
+  align-self: center;
+  width: 32px;
+  height: 22px;
   display: grid;
   place-items: center;
-  margin-left: 4px;
+  margin: 0 2px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
   color: var(--muted);
-  border-bottom: 2px solid transparent;
 }
 .keyboard-button:hover {
   color: var(--text);
-  background: var(--surface);
+  border-color: var(--secondary-hover-line);
+  background: var(--secondary-hover-bg);
 }
 .keyboard-button.active {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
+  color: var(--accent-light);
+  border-color: var(--accent);
+  background: var(--accent-a15);
 }
 .window-controls {
   display: flex;
-  margin-left: 4px;
-  border-left: 1px solid var(--line);
+  margin-left: 3px;
+  border-left: 1px solid var(--line-strong);
 }
 .window-controls button {
   width: 40px;

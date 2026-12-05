@@ -20,10 +20,13 @@ vi.mock('../src/ui/preferences', () => ({
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Header', () => {
-  it('shows the item build between profile and notes, and no tools menu', () => {
+  it('separates in-window pages from My profile with a separate-window marker and no tools menu', () => {
     const html = renderToStaticMarkup(<HeaderNav page="home" open={() => {}} />);
     const labels = [...html.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map((match) => match[1]);
-    expect(labels).toEqual(['Match and draft', 'My profile', 'Item build', 'Notes', 'Settings']);
+    expect(labels).toEqual(['Match and draft', 'Item build', 'Notes', 'Settings', 'My profile']);
+    expect(html).toContain('class="toolbar-sep"');
+    expect(html).toContain('class="toolbar-external"');
+    expect(html).toContain('external-mark');
     expect(html).not.toContain('Tools');
     expect(html).not.toContain('Manual draft');
   });
