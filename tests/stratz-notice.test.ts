@@ -28,4 +28,32 @@ describe('first-run STRATZ offer', () => {
     expect(shouldAskStratz({ platform: 'darwin' }, provider, false)).toBe(false);
     expect(shouldAskStratz(undefined, provider, false)).toBe(false);
   });
+
+  it('matches the explicit truth table across all input combinations', () => {
+    const expectedTrue = new Set([
+      'linux|undefined|true|undefined|false',
+      'linux|undefined|true|false|false',
+      'linux|true|true|undefined|false',
+      'linux|true|true|false|false',
+      'win32|undefined|true|undefined|false',
+      'win32|undefined|true|false|false',
+      'win32|true|true|undefined|false',
+      'win32|true|true|false|false',
+    ]);
+
+    for (const platform of [undefined, 'linux', 'win32', 'darwin'] as const) {
+      for (const readerPrompt of [undefined, true, false] as const) {
+        const info = platform === undefined ? undefined : { platform, readerPrompt };
+        for (const connectable of [undefined, true, false] as const) {
+          for (const serviceConfigured of [undefined, true, false] as const) {
+            for (const asked of [false, true]) {
+              const key = `${platform}|${readerPrompt}|${connectable}|${serviceConfigured}|${asked}`;
+              const candidate: ProviderInfo = { ...provider, connectable, serviceConfigured };
+              expect(shouldAskStratz(info, candidate, asked), key).toBe(expectedTrue.has(key));
+            }
+          }
+        }
+      }
+    }
+  });
 });

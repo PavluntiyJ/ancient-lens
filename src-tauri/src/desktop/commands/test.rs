@@ -67,9 +67,18 @@ pub(in crate::desktop) fn handle(
                 app.get_webview_window(label)
                     .is_some_and(|w| w.is_minimized().unwrap_or(false))
             });
-            Ok(
-                json!({"hidden": hidden, "minimized": minimized, "keys": !state.keys_released.load(Ordering::Relaxed)}),
-            )
+            // The panel keys bind only while the match window lacks the keyboard.
+            let match_focused = app
+                .get_webview_window(WINDOWS[0])
+                .is_some_and(|w| w.is_focused().unwrap_or(false));
+            let panel_keys = state.panel_bound.lock().map_or(0, |bound| bound.len());
+            Ok(json!({
+                "hidden": hidden,
+                "minimized": minimized,
+                "keys": !state.keys_released.load(Ordering::Relaxed),
+                "panelKeys": panel_keys,
+                "matchFocused": match_focused,
+            }))
         }
         _ => Err("Unknown command".into()),
     }

@@ -29,7 +29,7 @@ STRATZ service the slider is disabled, since there are no suggestions to weigh.
   (**Hero win rate**), next to the raw **Win rate in position**, which is the plain rate and
   the one the minimum win rate below tests. The number on the tile is the whole score
   without any hero bias. The weight comes from an offline backtest on about 150,000 finished
-  public matches (patch 7.42; see the backtest pull request): pairs alone predicted the winner
+  public matches (patch 7.42; see the [draft score backtest](../dev/draft-backtest.md)): pairs alone predicted the winner
   with an AUC of 0.58 and adding the win rate raised it to 0.62, the only large gain of
   the variants tried; weights from 0.12 to 0.25 did about equally well. It does not make a
   hero eligible: a hero with no known pair against these picks is still not suggested, however
@@ -98,7 +98,9 @@ Statistics come from one STRATZ rank bracket per match. By default it follows th
 match: the median medal once at least three players' medals are known, otherwise your
 own medal (or rating), otherwise all ranks; **Settings → Match statistics** can fix a
 bracket instead. STRATZ groups Immortal with Divine. Patch is not filtered: the data is
-STRATZ's published week. The pick score was checked offline on public matches (see above), not on STRATZ's own tables; its predictive quality is modest, not a win probability.
+STRATZ's published week. The pick score was checked offline on public matches in the
+[draft score backtest](../dev/draft-backtest.md), not on STRATZ's own tables; its predictive
+quality is modest, not a win probability.
 
 ## Manual draft
 

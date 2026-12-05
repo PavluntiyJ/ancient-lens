@@ -5,6 +5,8 @@
 //! own: nothing here touches the game's window, process or input.
 //!
 //! Windows: the windows have `WS_EX_NOACTIVATE`, so clicking them leaves the game in front.
+//! While another program than the game is in front they lose that style (`activatable`), so a
+//! click activates them like any other window and their keys work at once.
 //! tao shows a window with `SW_SHOW`, which activates it even with that style, and its focus
 //! call may press a synthetic Alt key, which would reach the game. So the windows are created
 //! visible, tao keeps believing they are, and they are hidden and shown here with
@@ -87,8 +89,8 @@ mod platform {
             ShowWindow(hwnd, SW_SHOWMINNOACTIVE);
         });
     }
-    pub fn keyboard<R: Runtime>(window: &Window<R>, on: bool) {
-        with_hwnd(window, move |hwnd| unsafe {
+    fn set_activatable(hwnd: HWND, on: bool) {
+        unsafe {
             let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
             let next = if on {
                 style & !(WS_EX_NOACTIVATE as isize)
@@ -98,11 +100,21 @@ mod platform {
             if next != style {
                 SetWindowLongPtrW(hwnd, GWL_EXSTYLE, next);
             }
+        }
+    }
+    pub fn keyboard<R: Runtime>(window: &Window<R>, on: bool) {
+        with_hwnd(window, move |hwnd| {
+            set_activatable(hwnd, on);
             // Allowed because the user's click on this window was the last input.
             if on {
-                SetForegroundWindow(hwnd);
+                unsafe { SetForegroundWindow(hwnd) };
             }
         });
+    }
+    /// Whether a click activates the window, like any other window, without activating it
+    /// now. Over the game it must not, so the game keeps the keyboard and its sound.
+    pub fn activatable<R: Runtime>(window: &Window<R>, on: bool) {
+        with_hwnd(window, move |hwnd| set_activatable(hwnd, on));
     }
 }
 
@@ -169,6 +181,9 @@ mod platform {
             let _ = window.set_focus();
         }
     }
+    /// Linux keeps the windows passive everywhere; only Windows lets clicks activate them away
+    /// from the game.
+    pub fn activatable<R: Runtime>(_window: &Window<R>, _on: bool) {}
 }
 
-pub use platform::{center, hide, keyboard, minimize, raise, show};
+pub use platform::{activatable, center, hide, keyboard, minimize, raise, show};

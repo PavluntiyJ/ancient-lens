@@ -777,4 +777,79 @@ mod tests {
         assert!(!ready(&url).await);
         assert!(started.elapsed() < Duration::from_millis(300));
     }
+
+    mod proptests {
+        use super::*;
+        use proptest::prelude::*;
+
+        proptest! {
+            #![proptest_config(ProptestConfig::with_cases(256))]
+
+            #[test]
+            fn health_stale_follows_version_ordering_and_is_monotonic(
+                v1 in prop::option::of((0u64..=5, 0u64..=20, 0u64..=20)),
+                v2 in (0u64..=5, 0u64..=20, 0u64..=20),
+            ) {
+                let app = crate::releases::version(env!("CARGO_PKG_VERSION"));
+                let h1 = Health { version: v1 };
+                prop_assert_eq!(h1.stale(), v1.is_none_or(|v| Some(v) < app));
+
+                let h2 = Health { version: Some(v2) };
+                prop_assert_eq!(h2.stale(), Some(v2) < app);
+
+                if let Some(t1) = v1 {
+                    if t1 <= v2 && !h1.stale() {
+                        prop_assert!(!h2.stale());
+                    }
+                }
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn isolated_resolve_never_discovers_or_starts_local_service() {
+        assert_eq!(resolve(None, true).await, None);
+        assert_eq!(resolve(Some(String::new()), true).await, None);
+    }
+
+    #[test]
+    fn stop_on_drop_stops_owned_child_on_early_return_and_unwind() {
+        if std::env::var_os("ANCIENT_STOP_ON_DROP_SLEEP").is_some() {
+            std::thread::sleep(Duration::from_secs(30));
+            return;
+        }
+        let spawn_sleeper = || {
+            Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "local_service::tests::stop_on_drop_stops_owned_child_on_early_return_and_unwind",
+                ])
+                .env("ANCIENT_STOP_ON_DROP_SLEEP", "1")
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .unwrap()
+        };
+
+        // 1) Early Err return while holding StopOnDrop kills and reaps the adopted child.
+        let early_return = || -> std::result::Result<(), &'static str> {
+            let _guard = StopOnDrop;
+            adopt(spawn_sleeper());
+            assert!(owned());
+            Err("simulated startup failure")
+        };
+        assert_eq!(early_return(), Err("simulated startup failure"));
+        assert!(!owned());
+
+        // 2) Panic unwind while holding StopOnDrop kills and reaps the adopted child.
+        let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _guard = StopOnDrop;
+            adopt(spawn_sleeper());
+            assert!(owned());
+            panic!("simulated startup panic");
+        }));
+        assert!(panicked.is_err());
+        assert!(!owned());
+    }
 }

@@ -180,6 +180,20 @@ await scenario(
         const start = await report({ exe: browser, initial: true });
         assert.deepEqual([start.keys, start.hidden], [false, false], 'The first active window was handled as a switch');
         assert.equal(await keys({ own: true }), true);
+        // Windows binds the panel keys while the match window is up over the game without the
+        // keyboard, so a window called up during the draft pages without a click first. Over
+        // another program, or with the window hidden, they are released.
+        if (platform === 'windows') {
+          await call('setAutoHide', false);
+          const overGame = await report({ exe: game });
+          assert.equal(overGame.panelKeys, overGame.matchFocused ? 0 : 6, 'Panel keys did not bind over the game');
+          assert.equal((await report({ exe: browser })).panelKeys, 0, 'Panel keys stayed bound over a browser');
+          await report({ exe: game });
+          assert.equal(await call('toggleWindow', 'main'), false, 'Match key did not hide the match window');
+          assert.equal((await report({ exe: game })).panelKeys, 0, 'Panel keys stayed bound with the window hidden');
+          assert.equal(await call('toggleWindow', 'main'), true, 'Match key did not show the match window');
+          await call('setAutoHide', true);
+        }
       }
       assert.equal(await call('toggleWindow', 'profile'), false, 'Profile key did not hide the profile window');
       assert.equal(await call('toggleWindow', 'main'), false, 'Match key did not hide the match window');

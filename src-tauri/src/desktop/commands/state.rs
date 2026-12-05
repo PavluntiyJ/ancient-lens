@@ -1,7 +1,7 @@
 //! `state:*`, `note:*`, `mmr:*` and `journal:*`: the saved state. The store reads each
 //! change's own arguments; this module applies what a change means for the running app.
 use super::args::{lenient, parse, Id};
-use crate::desktop::{global_keys, listen, Desktop};
+use crate::desktop::{global_keys, listen, panel_combos, panel_keys, release_panel_keys, Desktop};
 use crate::store::Result;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -109,33 +109,44 @@ pub(in crate::desktop) async fn handle(
             let requested = crate::store::validate_shortcuts(&parse::<Shortcuts>(args)?.shortcuts)?;
             let mut store = state.store.lock().await;
             let next = global_keys(&requested);
-            #[cfg(not(target_os = "linux"))]
-            {
-                let previous = global_keys(&store.shortcuts());
-                let rebound = crate::desktop::rebind(app, &previous, &next);
-                // Released keys stay released: registering only checked them for conflicts.
-                if state.keys_released.load(Ordering::Relaxed) {
-                    let kept = if rebound.is_ok() { &next } else { &previous };
-                    for key in kept {
-                        let _ = app.global_shortcut().unregister(key.as_str());
-                    }
-                }
-                rebound?;
-                for (i, bound) in [&state.shortcut, &state.profile_shortcut]
-                    .into_iter()
-                    .enumerate()
+            // A window key may move to a combination a panel key holds: release them first.
+            // They bind again afterwards, with the new combinations if the change was saved.
+            release_panel_keys(app, state);
+            let saved = (|| -> Result<Value> {
+                #[cfg(not(target_os = "linux"))]
                 {
-                    if previous[i] != next[i] {
-                        bound.store(true, Ordering::Relaxed);
+                    let previous = global_keys(&store.shortcuts());
+                    let rebound = crate::desktop::rebind(app, &previous, &next);
+                    // Released keys stay released: registering only checked them for conflicts.
+                    if state.keys_released.load(Ordering::Relaxed) {
+                        let kept = if rebound.is_ok() { &next } else { &previous };
+                        for key in kept {
+                            let _ = app.global_shortcut().unregister(key.as_str());
+                        }
+                    }
+                    rebound?;
+                    for (i, bound) in [&state.shortcut, &state.profile_shortcut]
+                        .into_iter()
+                        .enumerate()
+                    {
+                        if previous[i] != next[i] {
+                            bound.store(true, Ordering::Relaxed);
+                        }
                     }
                 }
-            }
-            let value = store.change(command, &json!({"shortcuts":requested}))?;
-            if let Ok(mut keys) = state.global_keys.lock() {
-                *keys = next;
-            }
-            let _ = app.emit("state:update", &value);
-            Ok(value)
+                let value = store.change(command, &json!({"shortcuts":requested}))?;
+                if let Ok(mut keys) = state.global_keys.lock() {
+                    *keys = next;
+                }
+                if let Ok(mut combos) = state.panel_combos.lock() {
+                    *combos = panel_combos(&requested);
+                }
+                let _ = app.emit("state:update", &value);
+                Ok(value)
+            })();
+            let handle = app.clone();
+            let _ = app.run_on_main_thread(move || panel_keys(&handle));
+            saved
         }
         "journal:medal" => {
             let medal = parse::<Medal>(args)?;

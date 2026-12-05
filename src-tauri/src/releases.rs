@@ -130,4 +130,79 @@ mod tests {
         assert_eq!(newest(&json!({"message": "Not Found"}), "0.6.1"), None);
         assert_eq!(newest(&json!([]), "0.6.1"), None);
     }
+
+    mod proptests {
+        use super::*;
+        use proptest::prelude::*;
+
+        proptest! {
+            #![proptest_config(ProptestConfig::with_cases(256))]
+
+            #[test]
+            fn version_round_trips_and_rejects_malformed_tags(
+                major in 0u64..=999_999_999,
+                minor in 0u64..=999_999_999,
+                patch in 0u64..=999_999_999,
+                suffix in prop_oneof![
+                    Just("-rc.1"),
+                    Just("+build.4"),
+                    Just(".0"),
+                    Just("a"),
+                    Just(" "),
+                ],
+                prefix in prop_oneof![
+                    Just("vv"),
+                    Just("V"),
+                    Just("+"),
+                    Just("release-"),
+                ],
+            ) {
+                let triple = (major, minor, patch);
+                let plain = format(triple);
+                prop_assert_eq!(version(&plain), Some(triple));
+                prop_assert_eq!(version(&std::format!("v{plain}")), Some(triple));
+
+                prop_assert_eq!(version(&std::format!("{plain}{suffix}")), None);
+                prop_assert_eq!(version(&std::format!("{prefix}{plain}")), None);
+                prop_assert_eq!(version(&std::format!("{major}.{minor}")), None);
+                prop_assert_eq!(version(&std::format!("1000000000.{minor}.{patch}")), None);
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn github_client_omits_app_version_while_api_client_includes_it() {
+        use axum::{http::HeaderMap, routing::get, Router};
+        use std::sync::{Arc, Mutex};
+
+        let seen = Arc::new(Mutex::new(Vec::<String>::new()));
+        let recorded = seen.clone();
+        let router = Router::new().fallback(get(move |headers: HeaderMap| {
+            let recorded = recorded.clone();
+            async move {
+                let ua = headers
+                    .get("user-agent")
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("")
+                    .to_owned();
+                recorded.lock().unwrap().push(ua);
+                "[]"
+            }
+        }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+        let url = format!("http://{addr}/releases");
+
+        client().get(&url).send().await.unwrap();
+        crate::api::client().get(&url).send().await.unwrap();
+
+        let agents = seen.lock().unwrap().clone();
+        assert_eq!(agents.len(), 2);
+        assert_eq!(agents[0], "AncientLens");
+        assert!(!agents[0].contains(env!("CARGO_PKG_VERSION")));
+        assert_eq!(agents[1], crate::api::USER_AGENT);
+        assert!(agents[1].contains(env!("CARGO_PKG_VERSION")));
+        server.abort();
+    }
 }

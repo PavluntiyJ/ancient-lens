@@ -1,7 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Keyboard, Minus, Square, X } from 'lucide-react';
 import type { AppInfo, WindowEdge, WindowName } from '../shared/domain';
-import { matchesShortcut, type Shortcuts } from '../shared/shortcuts';
+import { matchesShortcut, shortcutEvent, type ShortcutName, type Shortcuts } from '../shared/shortcuts';
 import { api, errorMessage } from './App';
 
 // Shared by the match and the profile window: title bar, window buttons, resize edges, and
@@ -170,4 +170,23 @@ export function useFallbackShortcuts(info: AppInfo | undefined, shortcuts: Short
     window.addEventListener('keydown', toggle);
     return () => window.removeEventListener('keydown', toggle);
   }, [fallback, global, profile]);
+}
+
+/**
+ * Over the game the match window does not have the keyboard, so Windows binds the panel keys
+ * globally while it is up and reports each press as `panel:key`. It is replayed here as the
+ * key press the panels and the lane filter already listen for, so they need no second path.
+ */
+export function usePanelKeys(shortcuts: Shortcuts) {
+  const latest = useRef(shortcuts);
+  latest.current = shortcuts;
+  useEffect(
+    () =>
+      api?.onPanelKey((name) => {
+        const combo = latest.current[name as ShortcutName];
+        const init = combo ? shortcutEvent(combo) : null;
+        if (init) window.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true }));
+      }),
+    [],
+  );
 }

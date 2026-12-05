@@ -37,6 +37,10 @@ struct Desktop {
     profile_trigger: std::sync::Mutex<Option<String>>,
     /// The registered global combinations, match window first, so a press finds its window.
     global_keys: std::sync::Mutex<[String; 2]>,
+    /// The stored analysis panel keys with their names, `PANEL_KEYS` order (see `panel_keys`).
+    panel_combos: std::sync::Mutex<Vec<(String, &'static str)>>,
+    /// The panel keys bound globally right now, with their names.
+    panel_bound: std::sync::Mutex<Vec<(String, &'static str)>>,
     /// Set once a tray icon exists; without one, closing the window must still quit.
     tray: AtomicBool,
     /// Copy of the stored setting, read by the close handler without awaiting the store.
@@ -118,6 +122,115 @@ fn global_keys(shortcuts: &Value) -> [String; 2] {
             .to_owned(),
     ]
 }
+/// The analysis panel keys of the match window, by their stored names.
+const PANEL_KEYS: [&str; 6] = [
+    "leftPrevious",
+    "leftNext",
+    "rightPrevious",
+    "rightNext",
+    "lanePrevious",
+    "laneNext",
+];
+/// The panel combinations of a `shortcuts` object with their names; a missing one is skipped.
+fn panel_combos(shortcuts: &Value) -> Vec<(String, &'static str)> {
+    PANEL_KEYS
+        .iter()
+        .filter_map(|name| Some((shortcuts[*name].as_str()?.to_owned(), *name)))
+        .collect()
+}
+/// Over the game a click must leave the game in front; over any other program the windows
+/// behave like ordinary ones, so a click activates them and their keys work at once. A window
+/// that has the keyboard keeps it until it loses the focus. Only a watched foreground says
+/// which program is in front, so isolated runs keep the windows passive.
+fn sync_activation(app: &tauri::AppHandle) {
+    let Some(desktop) = app.try_state::<Desktop>() else {
+        return;
+    };
+    if !desktop.watching.load(Ordering::Relaxed) {
+        return;
+    }
+    let activatable = !desktop.over_game.load(Ordering::Relaxed);
+    for label in WINDOWS {
+        if let Some(w) = app.get_webview_window(label) {
+            let w = w.as_ref().window();
+            if !w.is_focused().unwrap_or(false) {
+                overlay::activatable(&w, activatable);
+            }
+        }
+    }
+}
+/// What the windows' state decides: whether a click activates them, and the panel keys.
+fn sync_windows(app: &tauri::AppHandle) {
+    sync_activation(app);
+    panel_keys(app);
+}
+/// Binds the panel keys globally while the match window is up without the keyboard, over the
+/// game or this app, and releases them otherwise. The window stays passive over the game, so
+/// without this the keys would reach the game and a window called up during the draft could
+/// only be paged by clicking. A press reaches the page as `panel:key`. With the keyboard the
+/// page handles the keys itself, so a text field keeps Shift+arrows. Windows only: the Linux
+/// portal binds shortcuts once, for good. Without a watched foreground (isolated runs) the
+/// keys bind only after the game was reported in front, so tests never take them from the
+/// desktop they run on.
+fn panel_keys(app: &tauri::AppHandle) {
+    let Some(desktop) = app.try_state::<Desktop>() else {
+        return;
+    };
+    let up = app.get_webview_window(MATCH).is_some_and(|w| {
+        let w = w.as_ref().window();
+        overlay::in_front(&w) && !w.is_focused().unwrap_or(false)
+    });
+    let want = cfg!(windows)
+        && up
+        && (desktop.watching.load(Ordering::Relaxed) || desktop.over_game.load(Ordering::Relaxed))
+        && !desktop.keys_released.load(Ordering::Relaxed);
+    let Ok(mut bound) = desktop.panel_bound.lock() else {
+        return;
+    };
+    if !want {
+        for (key, _) in bound.drain(..) {
+            let _ = app.global_shortcut().unregister(key.as_str());
+        }
+        return;
+    }
+    if !bound.is_empty() {
+        return;
+    }
+    let combos = desktop
+        .panel_combos
+        .lock()
+        .map(|combos| combos.clone())
+        .unwrap_or_default();
+    // A combination another application owns stays with it; the page still handles it.
+    for (key, name) in combos {
+        if app.global_shortcut().register(key.as_str()).is_ok() {
+            bound.push((key, name));
+        }
+    }
+}
+/// Releases the panel keys, so the global keys can be rebound to any combination they held.
+fn release_panel_keys(app: &tauri::AppHandle, desktop: &Desktop) {
+    if let Ok(mut bound) = desktop.panel_bound.lock() {
+        for (key, _) in bound.drain(..) {
+            let _ = app.global_shortcut().unregister(key.as_str());
+        }
+    }
+}
+/// The name of the bound panel key that was pressed, if it was one.
+fn pressed_panel_key(
+    app: &tauri::AppHandle,
+    shortcut: &tauri_plugin_global_shortcut::Shortcut,
+) -> Option<&'static str> {
+    let desktop = app.try_state::<Desktop>()?;
+    let bound = desktop.panel_bound.lock().ok()?;
+    bound
+        .iter()
+        .find(|(key, _)| {
+            key.parse::<tauri_plugin_global_shortcut::Shortcut>()
+                .is_ok_and(|parsed| parsed == *shortcut)
+        })
+        .map(|(_, name)| *name)
+}
 /// The window whose global key was pressed; the match window when nothing else matches.
 fn pressed_window(
     app: &tauri::AppHandle,
@@ -187,17 +300,19 @@ fn toggle(app: &tauri::AppHandle, label: &str) -> Result<bool> {
         .ok_or("The window is missing")?
         .as_ref()
         .window();
-    if overlay::in_front(&w) {
+    let shown = if overlay::in_front(&w) {
         overlay::hide(&w);
-        Ok(false)
+        false
     } else {
         if label == MATCH {
             show_match_draft(app);
         }
         overlay::show(&w);
         activate_off_game(app, &w);
-        Ok(true)
-    }
+        true
+    };
+    sync_windows(app);
+    Ok(shown)
 }
 /// A window brought up by its key over any program but the game takes the keyboard, like a
 /// click into a text field: clicking back into that program then makes it active again, which
@@ -221,6 +336,7 @@ fn show(app: &tauri::AppHandle, label: &str) {
         }
         overlay::show(&w.as_ref().window());
     }
+    sync_windows(app);
 }
 /// The match window comes back on the draft screen: its hotkey and the tray are for checking
 /// the draft, and the page last opened (Notes, Settings, Item build) would hide it. The page
@@ -285,6 +401,11 @@ fn centre_profile(window: &tauri::Window, size: tauri::PhysicalSize<u32>) {
 /// window already active when watching starts: it only sets the keys, since the windows have
 /// just been shown. Returns whether a window was up and was minimized.
 fn foreground(app: &tauri::AppHandle, pid: u32, exe: Option<&str>, initial: bool) -> bool {
+    let hidden = step_aside(app, pid, exe, initial);
+    sync_windows(app);
+    hidden
+}
+fn step_aside(app: &tauri::AppHandle, pid: u32, exe: Option<&str>, initial: bool) -> bool {
     let Some(desktop) = app.try_state::<Desktop>() else {
         return false;
     };
@@ -547,7 +668,12 @@ pub fn run() {
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
-                    if event.state() == ShortcutState::Pressed {
+                    if event.state() != ShortcutState::Pressed {
+                        return;
+                    }
+                    if let Some(name) = pressed_panel_key(app, shortcut) {
+                        let _ = app.emit_to(MATCH, "panel:key", name);
+                    } else {
                         let _ = toggle(app, pressed_window(app, shortcut));
                     }
                 })
@@ -600,6 +726,18 @@ pub fn run() {
                     }
                 }
                 _ => {}
+            }
+            // Focus, minimizing, restoring and closing change whether a click activates the windows
+            // and whether the panel keys bind.
+            if WINDOWS.contains(&window.label())
+                && matches!(
+                    event,
+                    tauri::WindowEvent::Focused(_)
+                        | tauri::WindowEvent::Resized(_)
+                        | tauri::WindowEvent::CloseRequested { .. }
+                )
+            {
+                sync_windows(window.app_handle());
             }
         })
         .setup(move |app| {
@@ -670,6 +808,7 @@ pub fn run() {
             let close_to_tray = store.close_to_tray();
             let auto_hide = store.auto_hide();
             let keys_over_game = store.keys_over_game();
+            let panel = panel_combos(&store.shortcuts());
             app.manage(Desktop {
                 mode,
                 store: Mutex::new(store),
@@ -684,6 +823,8 @@ pub fn run() {
                 shortcut_trigger: std::sync::Mutex::new(None),
                 profile_trigger: std::sync::Mutex::new(None),
                 global_keys: std::sync::Mutex::new(keys.clone()),
+                panel_combos: std::sync::Mutex::new(panel),
+                panel_bound: std::sync::Mutex::new(Vec::new()),
                 tray: AtomicBool::new(has_tray),
                 close_to_tray: AtomicBool::new(close_to_tray),
                 auto_hide: AtomicBool::new(auto_hide),
@@ -944,5 +1085,75 @@ mod window_tests {
             global_keys(&json!({})),
             [SHORTCUT.to_owned(), PROFILE_SHORTCUT.to_owned()]
         );
+    }
+    #[test]
+    fn panel_keys_are_read_with_their_names_and_parse_as_global_keys() {
+        let combos = panel_combos(&crate::store::default_shortcuts());
+        assert_eq!(combos.len(), PANEL_KEYS.len());
+        for (key, name) in &combos {
+            assert!(PANEL_KEYS.contains(name));
+            assert!(
+                key.parse::<tauri_plugin_global_shortcut::Shortcut>()
+                    .is_ok(),
+                "{name}: {key} cannot be bound globally"
+            );
+        }
+        // A missing binding is skipped instead of binding a wrong key.
+        assert_eq!(
+            panel_combos(&json!({"leftNext":"Alt+ArrowRight"})),
+            [("Alt+ArrowRight".to_owned(), "leftNext")]
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn isolated_windows_webview_storage_stays_inside_test_data() {
+        let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
+        for label in [MATCH, PROFILE] {
+            let config = context
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|w| w.label == label)
+                .unwrap();
+            assert!(
+                config.data_directory.is_none(),
+                "window {label} must not hardcode a shared data_directory"
+            );
+        }
+
+        let normal = crate::mode::Mode::read(|name| match name {
+            "ANCIENT_WEBVIEW_DEBUG_PORT" => Some("9222".into()),
+            _ => None,
+        });
+        assert!(!normal.isolated());
+        assert!(normal.test_data.is_none());
+        assert!(normal.webview_debug_port.is_none());
+
+        for folder in [
+            "synthetic",
+            r"C:\Users\user\isolated test\data",
+            r"D:\ancient-lens\isolated\",
+        ] {
+            for port in [None, Some("0"), Some("abc"), Some("9222")] {
+                let mode = crate::mode::Mode::read(|name| match name {
+                    "ANCIENT_TEST_DATA" => Some(folder.into()),
+                    "ANCIENT_WEBVIEW_DEBUG_PORT" => port.map(Into::into),
+                    _ => None,
+                });
+                assert!(mode.isolated());
+                let expected = std::path::PathBuf::from(folder);
+                assert_eq!(mode.test_data.as_ref(), Some(&expected));
+                assert_eq!(mode.data_directory(), expected);
+                let webview = mode.test_data.as_ref().unwrap().join("webview2");
+                assert!(webview.starts_with(&expected));
+                let expected_port = match port {
+                    Some("9222") => Some(9222),
+                    _ => None,
+                };
+                assert_eq!(mode.webview_debug_port, expected_port);
+            }
+        }
     }
 }

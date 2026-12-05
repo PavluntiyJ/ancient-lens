@@ -19,7 +19,8 @@ pub fn now() -> String {
 }
 /// Keyboard shortcuts of this app. The two global ones, `global` for the match window and
 /// `profile` for the profile window, are bound by the operating system or the desktop portal;
-/// the others are read by the page itself on both platforms.
+/// the others are read by the page itself on both platforms, and on Windows are also bound
+/// globally while the match window is up over the game without the keyboard (`desktop`).
 pub const SHORTCUT_NAMES: [&str; 8] = [
     "global",
     "profile",
@@ -1871,5 +1872,102 @@ mod tests {
         assert!(!s.memory_reader());
         s.change("state:reader", &json!({"value":"on"})).unwrap();
         assert!(s.memory_reader());
+    }
+
+    mod proptests {
+        use super::*;
+        use proptest::prelude::*;
+        use std::collections::HashSet;
+
+        #[derive(Clone, Debug)]
+        enum StoreOp {
+            AddProfile(u8),
+            RemoveProfile(u8),
+            ObserveMeasured(u8, u16),
+            ObserveCalibrating(u8),
+            MmrAdd(u16),
+        }
+
+        fn op_strategy() -> impl Strategy<Value = StoreOp> {
+            prop_oneof![
+                (0..16u8).prop_map(StoreOp::AddProfile),
+                (0..16u8).prop_map(StoreOp::RemoveProfile),
+                (0..16u8, 1..=20000u16).prop_map(|(id, mmr)| StoreOp::ObserveMeasured(id, mmr)),
+                (0..16u8).prop_map(StoreOp::ObserveCalibrating),
+                (0..=20000u16).prop_map(StoreOp::MmrAdd),
+            ]
+        }
+
+        fn synthetic_id(slot: u8) -> String {
+            format!("{}", 10_000 + u32::from(slot))
+        }
+
+        proptest! {
+            #![proptest_config(ProptestConfig::with_cases(64))]
+
+            #[test]
+            fn hidden_profiles_stay_bounded_referenced_and_valid(
+                ops in prop::collection::vec(op_strategy(), 1..=40)
+            ) {
+                let dir = tempfile::tempdir().unwrap();
+                let mut store = Store::open(dir.path().into()).unwrap();
+                for op in ops {
+                    let _ = match op {
+                        StoreOp::AddProfile(slot) => {
+                            store.change("state:add-profile", &json!({"id": synthetic_id(slot)})).map(|_| ())
+                        }
+                        StoreOp::RemoveProfile(slot) => {
+                            store.change("state:remove-profile", &json!({"id": synthetic_id(slot)})).map(|_| ())
+                        }
+                        StoreOp::ObserveMeasured(slot, mmr) => {
+                            store.observe_account(measured(&synthetic_id(slot), mmr.into())).map(|_| ())
+                        }
+                        StoreOp::ObserveCalibrating(slot) => {
+                            let mut obs = measured(&synthetic_id(slot), 0);
+                            obs.status = "calibrating".into();
+                            obs.mmr = None;
+                            obs.confidence = Some(20);
+                            store.observe_account(obs).map(|_| ())
+                        }
+                        StoreOp::MmrAdd(mmr) => {
+                            if store.state.account_id.is_empty() {
+                                let _ = store.change("state:account", &json!({"id": synthetic_id(0)}));
+                            }
+                            store.change("mmr:add", &json!({"value": mmr})).map(|_| ())
+                        }
+                    };
+                    let data = store.data();
+                    prop_assert!(validate(&data).is_ok());
+
+                    let derived: HashSet<String> = data["ratingSnapshots"]
+                        .as_object()
+                        .into_iter()
+                        .flat_map(|rows| rows.keys().cloned())
+                        .chain(
+                            data["mmr"]
+                                .as_array()
+                                .into_iter()
+                                .flatten()
+                                .filter_map(|row| row["accountId"].as_str().map(str::to_owned)),
+                        )
+                        .collect();
+                    let hidden = data["hiddenProfiles"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+                    prop_assert!(hidden.len() <= MAX_HIDDEN_PROFILES);
+                    for entry in hidden {
+                        let id = entry.as_str().unwrap();
+                        prop_assert!(derived.contains(id), "unreferenced hidden profile {id}");
+                    }
+                }
+            }
+
+            #[test]
+            fn validate_rejects_hidden_profiles_above_limit(count in (MAX_HIDDEN_PROFILES + 1)..=320) {
+                let dir = tempfile::tempdir().unwrap();
+                let store = Store::open(dir.path().into()).unwrap();
+                let mut data = store.data();
+                data["hiddenProfiles"] = json!((1..=count).map(|n| (10_000 + n).to_string()).collect::<Vec<_>>());
+                prop_assert!(validate(&data).is_err());
+            }
+        }
     }
 }
