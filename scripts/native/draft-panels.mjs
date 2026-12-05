@@ -23,14 +23,16 @@ await scenario(
     await clickButton('Next Support heroes');
     assert.deepEqual(await tileIds('Core'), secondCore, 'Support paging changed Core');
     assert.equal(await execute('return document.querySelector(`[aria-label="Next Core heroes"]`).disabled'), true);
-    const altArrow = (key) =>
+    const press = (key, modifier) =>
       execute(
-        'window.dispatchEvent(new KeyboardEvent("keydown", {key:arguments[0],code:arguments[0],altKey:true,bubbles:true,cancelable:true}));',
-        [key],
+        'window.dispatchEvent(new KeyboardEvent("keydown", {key:arguments[0],code:arguments[0],[arguments[1]]:true,bubbles:true,cancelable:true}));',
+        [key, modifier],
       );
-    // The lane is shared by both panels and cycles with Alt+↑/↓. Shortcuts match `event.code`.
+    // Shift+↑/↓ is the right panel's lane, Alt+↑/↓ the left one's. Shortcuts match `event.code`.
+    const rightLaneArrow = (key) => press(key, 'shiftKey');
+    // Only the right panel shows suggestions here, so its lane is the one on screen.
     for (const lane of ['Safe Lane', 'Off Lane', 'Mid Lane', 'All Lanes']) {
-      await altArrow('ArrowDown');
+      await rightLaneArrow('ArrowDown');
       assert.equal(await execute('return document.querySelector(".lane-heading").textContent'), lane);
       assert.equal(
         await execute('return document.querySelectorAll(".suggestion-category").length'),
@@ -58,7 +60,7 @@ await scenario(
         'Draft role icons did not load',
       );
     }
-    await altArrow('ArrowUp');
+    await rightLaneArrow('ArrowUp');
     assert.equal(await execute('return document.querySelector(".lane-heading").textContent'), 'Mid Lane');
     await execute(
       'const select=document.querySelector(".lane-select"); select.value = "0"; select.dispatchEvent(new Event("change", {bubbles:true}));',
@@ -77,13 +79,41 @@ await scenario(
       'Shortcut interfered with a form control',
     );
     await clickButton('Settings');
-    await altArrow('ArrowDown');
+    await rightLaneArrow('ArrowDown');
     await clickButton('Match and draft');
     assert.equal(
       await execute('return document.querySelector(".lane-heading").textContent'),
       'All Lanes',
       'Hidden carousel consumed shortcut',
     );
+    // Each panel has its own lane: with suggestions in both, Alt+↓ moves only the left one and
+    // Shift+↓ only the right one. The left panel goes back to its page afterwards.
+    const heading = (panel) =>
+      execute(
+        'return document.querySelector(`.analysis-panel[aria-label="${arguments[0]}"] .lane-heading`)?.textContent',
+        [panel],
+      );
+    let steps = 0;
+    while (!(await panelPage('Left panel')).startsWith('suggest-')) {
+      await press('ArrowRight', 'altKey');
+      assert.ok(++steps < 10, 'The left panel has no suggestion page');
+    }
+    assert.equal(await heading('Left panel'), 'All Lanes', 'The left panel did not start from the saved lane');
+    await press('ArrowDown', 'altKey');
+    assert.deepEqual(
+      [await heading('Left panel'), await heading('Right panel')],
+      ['Safe Lane', 'All Lanes'],
+      'Alt+↓ did not move only the left lane',
+    );
+    await press('ArrowDown', 'shiftKey');
+    assert.deepEqual(
+      [await heading('Left panel'), await heading('Right panel')],
+      ['Safe Lane', 'Safe Lane'],
+      'Shift+↓ did not move only the right lane',
+    );
+    await press('ArrowUp', 'altKey');
+    await press('ArrowUp', 'shiftKey');
+    for (; steps > 0; steps -= 1) await press('ArrowLeft', 'altKey');
     assert.equal(fx.draftRequests, carouselCalls, 'Paging or lanes refetched draft data');
     assert.equal(await execute('return document.querySelectorAll(".matchup-cell").length'), 25);
     assert.ok(

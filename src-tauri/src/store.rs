@@ -21,7 +21,9 @@ pub fn now() -> String {
 /// `profile` for the profile window, are bound by the operating system or the desktop portal;
 /// the others are read by the page itself on both platforms, and on Windows are also bound
 /// globally while the match window is up over the game without the keyboard (`desktop`).
-pub const SHORTCUT_NAMES: [&str; 8] = [
+/// `lanePrevious`/`laneNext` keep their names from when one lane served every panel; they now
+/// change the left panel's lane, and the `rightLane*` keys the right panel's.
+pub const SHORTCUT_NAMES: [&str; 10] = [
     "global",
     "profile",
     "leftPrevious",
@@ -30,6 +32,8 @@ pub const SHORTCUT_NAMES: [&str; 8] = [
     "rightNext",
     "lanePrevious",
     "laneNext",
+    "rightLanePrevious",
+    "rightLaneNext",
 ];
 pub fn default_shortcuts() -> Value {
     json!({
@@ -41,6 +45,8 @@ pub fn default_shortcuts() -> Value {
         "rightNext": "Shift+ArrowRight",
         "lanePrevious": "Alt+ArrowUp",
         "laneNext": "Alt+ArrowDown",
+        "rightLanePrevious": "Shift+ArrowUp",
+        "rightLaneNext": "Shift+ArrowDown",
     })
 }
 fn default_shortcut_map() -> std::collections::BTreeMap<String, String> {
@@ -1006,11 +1012,22 @@ mod tests {
         // A file saved before the profile window had its own key gains that key's default.
         let mut seven = legacy.clone();
         let mut old = default_shortcuts();
-        old.as_object_mut().unwrap().remove("profile");
+        for name in ["profile", "rightLanePrevious", "rightLaneNext"] {
+            old.as_object_mut().unwrap().remove(name);
+        }
         seven["shortcuts"] = old;
         atomic_json(&dir.path().join("state.json"), &seven).unwrap();
         let mut migrated = Store::open(dir.path().into()).unwrap();
         assert_eq!(migrated.public()["shortcuts"]["profile"], "Alt+Numpad6");
+        // So does one saved before each panel had its own lane keys.
+        assert_eq!(
+            migrated.public()["shortcuts"]["rightLanePrevious"],
+            "Shift+ArrowUp"
+        );
+        assert_eq!(
+            migrated.public()["shortcuts"]["rightLaneNext"],
+            "Shift+ArrowDown"
+        );
         // Accepted aliases are stored in one canonical form.
         let saved = migrated
             .change(

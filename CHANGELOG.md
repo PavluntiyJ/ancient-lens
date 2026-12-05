@@ -15,6 +15,10 @@ User-visible changes. Dates are when the change landed; 0.5.0 is the first binar
 
 ### Changed
 
+- Each analysis panel has its own recommendation lane, so the left and right panels can show
+  different lanes. `Alt+↑/↓` changes the left panel's lane and the new `Shift+↑/↓` the right
+  panel's, matching `Alt+←/→` and `Shift+←/→`; both are rebindable in Settings. The lane you
+  had chosen carries over to every panel, and your assigned position still sets them all.
 - The Python launchers (`launch-fedora.py`, `start-personal-stratz.py`) are gone: **Connect
   STRATZ** in Settings is the one way to connect, also in a source build. A token they saved
   is still found, and the `ancient-lens-stats` unit they installed is ignored once its script
@@ -23,7 +27,7 @@ User-visible changes. Dates are when the change landed; 0.5.0 is the first binar
 
 ### Fixed
 
-- On Windows the analysis panel keys (`Alt+←/→`, `Shift+←/→`, `Alt+↑/↓`) work while the
+- On Windows the analysis panel keys (`Alt`/`Shift` with the arrows) work while the
   match window is up over the game. Before, they reached the game unless the window had been
   given the keyboard first. The game gets them back when the window is hidden or minimized.
   Over the desktop or another program, a click now activates the windows as usual, so the

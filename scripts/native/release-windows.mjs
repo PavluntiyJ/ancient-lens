@@ -186,7 +186,7 @@ await scenario(
         if (platform === 'windows') {
           await call('setAutoHide', false);
           const overGame = await report({ exe: game });
-          assert.equal(overGame.panelKeys, overGame.matchFocused ? 0 : 6, 'Panel keys did not bind over the game');
+          assert.equal(overGame.panelKeys, overGame.matchFocused ? 0 : 8, 'Panel keys did not bind over the game');
           assert.equal((await report({ exe: browser })).panelKeys, 0, 'Panel keys stayed bound over a browser');
           await report({ exe: game });
           assert.equal(await call('toggleWindow', 'main'), false, 'Match key did not hide the match window');

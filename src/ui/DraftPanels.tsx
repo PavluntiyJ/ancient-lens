@@ -21,7 +21,7 @@ import type { LaneHero, LaneSummary } from '../shared/lane-summary';
 import { tip } from './Tooltip';
 import { StratzPrompt } from './StratzPrompt';
 import { useShortcuts } from './shortcut-context';
-import { matchesShortcut, normalizeShortcut } from '../shared/shortcuts';
+import { matchesShortcut, normalizeShortcut, type Shortcuts } from '../shared/shortcuts';
 import type { VisibleDraftSlot } from '../shared/live-draft';
 
 function SuggestionPage({
@@ -117,17 +117,31 @@ export function shortcutBlocked(event: KeyboardEvent) {
   );
 }
 
-/** Lane filter shared by every suggestion page; the stored keys cycle it (MatchScreen). */
-export function LaneSelect({ lane, setLane }: { lane: number; setLane(index: number): void }) {
-  const shortcuts = useShortcuts();
+/** The lane keys of a panel, previous first; the third panel has none. */
+export function laneKeys(shortcuts: Shortcuts, panel?: 'left' | 'right'): [string, string] | undefined {
+  if (panel === 'left') return [shortcuts.lanePrevious, shortcuts.laneNext];
+  if (panel === 'right') return [shortcuts.rightLanePrevious, shortcuts.rightLaneNext];
+  return undefined;
+}
+
+/** A panel's lane filter for its suggestion pages; its stored keys cycle it (useLaneChoice). */
+export function LaneSelect({
+  lane,
+  setLane,
+  keys,
+}: {
+  lane: number;
+  setLane(index: number): void;
+  keys?: [string, string];
+}) {
   const label = (combo: string) =>
     (normalizeShortcut(combo) ?? combo).replace('ArrowUp', '↑').replace('ArrowDown', '↓');
   return (
     <select
       className="lane-select"
       aria-label="Recommendation lane"
-      title={`Recommendation lane · ${label(shortcuts.lanePrevious)} / ${label(shortcuts.laneNext)}`}
-      aria-keyshortcuts={`${shortcuts.lanePrevious} ${shortcuts.laneNext}`}
+      title={keys ? `Recommendation lane · ${label(keys[0])} / ${label(keys[1])}` : 'Recommendation lane'}
+      aria-keyshortcuts={keys?.join(' ')}
       value={lane}
       onChange={(event) => setLane(Number(event.target.value))}
     >
@@ -233,8 +247,8 @@ export type AnalysisPage = {
 
 /**
  * One of the two analysis panels under the roster. Outer arrows and dots change the
- * page category and wrap around; each panel keeps its own page.
- * The lane is shared and shown in the header of suggestion pages.
+ * page category and wrap around; each panel keeps its own page and its own lane, shown in
+ * the header of suggestion pages.
  */
 export function AnalysisCarousel({
   label,
@@ -282,7 +296,7 @@ export function AnalysisCarousel({
     <section className="analysis-panel" aria-label={label} data-page={page.id}>
       <h2>
         <span className="analysis-title">{page.title}</span>
-        {page.lane && <LaneSelect lane={lane} setLane={setLane} />}
+        {page.lane && <LaneSelect lane={lane} setLane={setLane} keys={laneKeys(shortcuts, panel)} />}
         {page.busy && (
           <span className="carousel-loading" role="status">
             …

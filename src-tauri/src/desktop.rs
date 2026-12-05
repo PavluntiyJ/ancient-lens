@@ -123,13 +123,15 @@ fn global_keys(shortcuts: &Value) -> [String; 2] {
     ]
 }
 /// The analysis panel keys of the match window, by their stored names.
-const PANEL_KEYS: [&str; 6] = [
+const PANEL_KEYS: [&str; 8] = [
     "leftPrevious",
     "leftNext",
     "rightPrevious",
     "rightNext",
     "lanePrevious",
     "laneNext",
+    "rightLanePrevious",
+    "rightLaneNext",
 ];
 /// The panel combinations of a `shortcuts` object with their names; a missing one is skipped.
 fn panel_combos(shortcuts: &Value) -> Vec<(String, &'static str)> {

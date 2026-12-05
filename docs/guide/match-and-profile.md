@@ -79,7 +79,8 @@ views. Switching panels does not fetch again.
 | ----------- | ------------------------------- |
 | `Alt+←/→`   | Switch the left panel           |
 | `Shift+←/→` | Switch the right panel          |
-| `Alt+↑/↓`   | Change the lane both panels use |
+| `Alt+↑/↓`   | Change the left panel's lane    |
+| `Shift+↑/↓` | Change the right panel's lane   |
 | `Alt+Num 5` | Bring the window over the game  |
 
 In your own match the assigned position sets the initial lane. On Windows the panel keys work

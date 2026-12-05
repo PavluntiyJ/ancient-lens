@@ -91,6 +91,8 @@ describe('panel key replay', () => {
       'rightNext',
       'lanePrevious',
       'laneNext',
+      'rightLanePrevious',
+      'rightLaneNext',
     ] as const) {
       const init = shortcutEvent(defaultShortcuts[name]);
       expect(init).not.toBeNull();
