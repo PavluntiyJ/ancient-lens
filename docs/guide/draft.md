@@ -75,7 +75,8 @@ Statistics come from one STRATZ rank bracket per match. By default it follows th
 match: the median medal once at least three players' medals are known, otherwise your
 own medal (or rating), otherwise all ranks; **Settings → Match statistics** can fix a
 bracket instead. STRATZ groups Immortal with Divine. Patch is not filtered: the data is
-STRATZ's published week. Predictive quality has not been measured.
+STRATZ's published week. Predictive quality is measured offline in the
+[draft score backtest](../dev/draft-backtest.md).
 
 ## Manual draft
 
