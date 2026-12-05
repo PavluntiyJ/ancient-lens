@@ -69,6 +69,7 @@ Details and troubleshooting: [setup and data](docs/guide/setup.md), and the
 | Windows above the game that leave it the keyboard        | Borderless game           | Yes     | [X11 only][limits] |
 | Windows minimize when you switch to another app          | Nothing; can be off       | Yes     | [X11 only][limits] |
 | Window keys work only over Dota and Ancient Lens         | Nothing; can be off       | Yes     | [X11 only][limits] |
+| Panel keys work over Dota without a click                | Nothing                   | Yes     | [No][limits]       |
 
 [limits]: docs/status.md#known-limitations
 
