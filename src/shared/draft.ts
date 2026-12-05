@@ -23,7 +23,13 @@ export type DraftData = {
 };
 export type PositionSuggestion = {
   hero: Hero;
+  /** Counter + synergy + bias: the number suggestions are sorted by. */
   score: number;
+  /** The user's hero preference (Settings → Hero bias) already inside `score`: 0 from
+   * `scorePositions`, set by `applyHeroBias`. Counter and synergy never include it. */
+  bias: number;
+  /** Strength of the preference behind a non-zero `bias`. */
+  biasStrength?: 'light' | 'medium' | 'strong';
   base: number;
   counter: number;
   synergy: number;
@@ -39,6 +45,8 @@ export const lanes: { name: string; positions: { id: Position; name: string }[] 
 /** Fewest games for a pair to count as evidence. Shrinkage already discounts small
  * samples to near zero, so this only drops pairs too sparse to say anything. */
 export const MIN_PAIR_GAMES = 30;
+/** Synergy points taken off a candidate that would share the only position of an ally. */
+export const ROLE_CONFLICT_PENALTY = 100;
 const usable = (row?: HeroPair): row is HeroPair & { synergy: number } =>
   !!row &&
   Number.isSafeInteger(row.matchCount) &&
@@ -82,7 +90,7 @@ export function laneForPosition(position: Position): number {
     (lane) => lane.id !== 'all' && ([...lane.core, ...lane.support] as readonly number[]).includes(position),
   );
 }
-const compareSuggestions = (a: PositionSuggestion, b: PositionSuggestion) =>
+export const compareSuggestions = (a: PositionSuggestion, b: PositionSuggestion) =>
   b.score - a.score || b.coverage - a.coverage || b.games - a.games || a.hero.id - b.hero.id;
 
 /** A position counts as the hero's own when it holds at least this share of the hero's games.
@@ -265,7 +273,7 @@ export function scorePositions(
             allyRoles = roles.get(pair.heroId1);
           const conflict =
             candidateRoles?.size === 1 && allyRoles?.size === 1 && [...candidateRoles][0] === [...allyRoles][0];
-          return sum + roundPair(pair.value * weight) - (conflict ? 100 : 0);
+          return sum + roundPair(pair.value * weight) - (conflict ? ROLE_CONFLICT_PENALTY : 0);
         }, 0) / allyIds.length
       : 0;
     const base = (row.winCount / row.matchCount) * 100;
@@ -275,6 +283,7 @@ export function scorePositions(
       counter,
       synergy,
       score: counter + synergy,
+      bias: 0,
       games: row.matchCount,
       coverage: against.length + together.length,
       expected: enemyIds.length + (weight ? allyIds.length : 0),

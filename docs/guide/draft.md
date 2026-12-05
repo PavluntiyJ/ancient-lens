@@ -29,6 +29,20 @@ STRATZ service the slider is disabled, since there are no suggestions to weigh.
   default, 40–55%, initially 50%) hides candidates whose win rate in that position
   is not above the threshold, before paging. A flexible hero can remain with
   another position of the lane.
+- **Settings → Match statistics → Hero bias** (off by default) lists heroes you want
+  to play more or less. Search a hero or pick its portrait from the grid (grouped by
+  attribute); it starts as **Prefer** and **Medium**. Each hero has its own side
+  (**Prefer** or **Avoid**) and strength (**Light**, **Medium**, **Strong**), so Riki can
+  be Strong while another hero is Light. A preferred hero's score gets a bonus and an
+  avoided hero's score a penalty, then the suggestions are sorted again. Strong is about
+  the gap between the best and the 24th-best suggestion of that draft (0.2 to 3
+  percentage points, usually well under 1 on shrunk data); Medium is 60% and Light 30%
+  of it. The bias only changes the order: positions, bans, picked heroes and the
+  minimum win rate work as before, counter picks and meta picks ignore it, and the
+  number on the tile stays the advantage from the statistics. A small arrow on the tile
+  and the hover card say, for example, "Preferred · Strong". It applies to the
+  suggestions for your own team; when your side is not known (a spectator), it applies
+  to both teams.
 - Picked and banned heroes are excluded. A hovered, unconfirmed hero remains a
   candidate and is included in the tentative draft separately.
 - The lane is shared by both panels (`Alt+↑/↓`). In your own match the assigned

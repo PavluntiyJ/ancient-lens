@@ -16,7 +16,7 @@ import { formatDecimal, type Hero } from '../shared/domain';
 import { rankedRoles } from '../shared/roles';
 import { RoleIcon, RoleLabel, LaneIcon } from './Roles';
 import { Portrait } from './Portrait';
-import { LaneTip, MatchupTip, SuggestionTip } from './Tips';
+import { biasLabel, LaneTip, MatchupTip, SuggestionTip } from './Tips';
 import type { LaneHero, LaneSummary } from '../shared/lane-summary';
 import { tip } from './Tooltip';
 import { StratzPrompt } from './StratzPrompt';
@@ -73,7 +73,10 @@ function SuggestionPage({
         </button>
         <div className="suggestion-grid">
           {rows.slice(current * 6, current * 6 + 6).map((row) => {
-            const label = `${row.hero.localized_name} · Advantage ${row.score > 0 ? '+' : ''}${formatDecimal(row.score, 2)} · opponents ${formatDecimal(row.counter, 2)} · allies ${formatDecimal(row.synergy, 2)} (weight ${weight}%) · position win rate ${formatDecimal(row.base)}% · ${row.coverage}/${row.expected} pairs · ${row.games.toLocaleString('en-US')} matches in position`;
+            // The number is the statistics alone; a preference only changes the order.
+            const advantage = row.score - row.bias;
+            const mark = biasLabel(row);
+            const label = `${row.hero.localized_name}${mark ? ` · ${mark}` : ''} · Advantage ${advantage > 0 ? '+' : ''}${formatDecimal(advantage, 2)} · opponents ${formatDecimal(row.counter, 2)} · allies ${formatDecimal(row.synergy, 2)} (weight ${weight}%) · position win rate ${formatDecimal(row.base)}% · ${row.coverage}/${row.expected} pairs · ${row.games.toLocaleString('en-US')} matches in position`;
             return (
               <div
                 key={row.hero.id}
@@ -84,7 +87,12 @@ function SuggestionPage({
                 tabIndex={0}
               >
                 <Portrait hero={row.hero} />
-                <b className={row.score < 0 ? 'negative' : ''}>{formatDecimal(row.score, 2)}</b>
+                {mark && (
+                  <i className={`bias-mark ${row.bias > 0 ? 'prefer' : 'avoid'}`} title={mark} aria-hidden="true">
+                    {row.bias > 0 ? '▲' : '▼'}
+                  </i>
+                )}
+                <b className={advantage < 0 ? 'negative' : ''}>{formatDecimal(advantage, 2)}</b>
               </div>
             );
           })}

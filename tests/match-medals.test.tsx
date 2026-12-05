@@ -9,6 +9,7 @@ vi.mock('../src/ui/preferences', () => ({
   useDisplaySettings: () => ({ scale: 100, rank: true, totals: true, frequent: true }),
   useSynergyWeight: () => 50,
   useMinWinRate: () => ({ enabled: false, value: 50 }),
+  useHeroBias: () => ({ enabled: false, heroes: [] }),
   useEncounterSound: () => false,
   useRankBracket: () => 'auto',
 }));

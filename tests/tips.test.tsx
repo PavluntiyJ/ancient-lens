@@ -49,7 +49,17 @@ it('lists a frequent hero with games, win rate and its spam note', () => {
 it('breaks a suggestion score into its parts', () => {
   const html = renderToStaticMarkup(
     <SuggestionTip
-      row={{ hero: lich, score: 1.13, base: 51.2, counter: 0.8, synergy: 0.5, games: 12000, coverage: 4, expected: 5 }}
+      row={{
+        hero: lich,
+        score: 1.13,
+        bias: 0,
+        base: 51.2,
+        counter: 0.8,
+        synergy: 0.5,
+        games: 12000,
+        coverage: 4,
+        expected: 5,
+      }}
       weight={60}
     />,
   );

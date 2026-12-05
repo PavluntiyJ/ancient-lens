@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import type { Hero } from '../../shared/domain';
 import { counterPicks } from '../../shared/counter-picks';
 import { scorePositions, type DraftData } from '../../shared/draft';
+import { applyHeroBias, type HeroBias } from '../../shared/hero-bias';
 import { metaPicks } from '../../shared/meta-picks';
 import type { DraftPickIds } from './draftPicks';
 
@@ -16,11 +17,18 @@ export function useDraftAdvice({
   heroes,
   picks: { banIds, confirmedIds, radiantIds, direIds, pickedIds },
   synergyWeight,
+  heroBias,
+  ownTeam,
 }: {
   draftData?: DraftData;
   heroes: Hero[];
   picks: DraftPickIds;
   synergyWeight: number;
+  /** Prefer and Avoid lists of the user (Settings → Hero bias). */
+  heroBias?: HeroBias;
+  /** The user's own side, once known. Without it (a spectator, or a roster that does not
+   * name the user yet) the preferences cannot tell whose picks they are about. */
+  ownTeam?: 'radiant' | 'dire';
 }) {
   const idsOf = useCallback(
     (team: 'radiant' | 'dire') => {
@@ -34,8 +42,8 @@ export function useDraftAdvice({
     if (!draftData || !pickedIds) return undefined;
     const confirmed = list(confirmedIds);
     const bans = list(banIds);
-    const score = (team: 'radiant' | 'dire') =>
-      scorePositions(
+    const score = (team: 'radiant' | 'dire') => {
+      const rows = scorePositions(
         heroes,
         draftData,
         idsOf(team),
@@ -44,8 +52,11 @@ export function useDraftAdvice({
         synergyWeight,
         confirmed,
       );
+      // The preferences are about what the user plays: only their own side's picks move.
+      return heroBias && (!ownTeam || ownTeam === team) ? applyHeroBias(rows, heroBias) : rows;
+    };
     return { radiant: score('radiant'), dire: score('dire') };
-  }, [draftData, heroes, idsOf, pickedIds, confirmedIds, banIds, synergyWeight]);
+  }, [draftData, heroes, idsOf, pickedIds, confirmedIds, banIds, synergyWeight, heroBias, ownTeam]);
   // Counters against a side's heroes, for the other side to pick.
   const counters = useMemo(() => {
     const confirmed = list(confirmedIds);
