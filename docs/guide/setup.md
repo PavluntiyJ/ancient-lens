@@ -163,6 +163,9 @@ work as usual. Keyboard input:
   Linux they work only while the match window has the keyboard. The two global keys always
   work.
 - Maximizing a window from its title bar also gives it the keyboard.
+- On Windows, while another program than the game is in front (the desktop, a browser), the
+  windows behave like ordinary ones: a click activates them and gives them the keyboard. Once
+  the game is in front again, clicks leave it there.
 
 This works over the game in **borderless or windowed mode** only: exclusive fullscreen covers
 other windows, so use borderless windowed mode or a second monitor. On Wayland the compositor

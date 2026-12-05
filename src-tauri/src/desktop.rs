@@ -138,6 +138,32 @@ fn panel_combos(shortcuts: &Value) -> Vec<(String, &'static str)> {
         .filter_map(|name| Some((shortcuts[*name].as_str()?.to_owned(), *name)))
         .collect()
 }
+/// Over the game a click must leave the game in front; over any other program the windows
+/// behave like ordinary ones, so a click activates them and their keys work at once. A window
+/// that has the keyboard keeps it until it loses the focus. Only a watched foreground says
+/// which program is in front, so isolated runs keep the windows passive.
+fn sync_activation(app: &tauri::AppHandle) {
+    let Some(desktop) = app.try_state::<Desktop>() else {
+        return;
+    };
+    if !desktop.watching.load(Ordering::Relaxed) {
+        return;
+    }
+    let activatable = !desktop.over_game.load(Ordering::Relaxed);
+    for label in WINDOWS {
+        if let Some(w) = app.get_webview_window(label) {
+            let w = w.as_ref().window();
+            if !w.is_focused().unwrap_or(false) {
+                overlay::activatable(&w, activatable);
+            }
+        }
+    }
+}
+/// What the windows' state decides: whether a click activates them, and the panel keys.
+fn sync_windows(app: &tauri::AppHandle) {
+    sync_activation(app);
+    panel_keys(app);
+}
 /// Binds the panel keys globally while the match window is up without the keyboard, over the
 /// game or this app, and releases them otherwise. The window stays passive over the game, so
 /// without this the keys would reach the game and a window called up during the draft could
@@ -285,7 +311,7 @@ fn toggle(app: &tauri::AppHandle, label: &str) -> Result<bool> {
         activate_off_game(app, &w);
         true
     };
-    panel_keys(app);
+    sync_windows(app);
     Ok(shown)
 }
 /// A window brought up by its key over any program but the game takes the keyboard, like a
@@ -310,7 +336,7 @@ fn show(app: &tauri::AppHandle, label: &str) {
         }
         overlay::show(&w.as_ref().window());
     }
-    panel_keys(app);
+    sync_windows(app);
 }
 /// The match window comes back on the draft screen: its hotkey and the tray are for checking
 /// the draft, and the page last opened (Notes, Settings, Item build) would hide it. The page
@@ -376,7 +402,7 @@ fn centre_profile(window: &tauri::Window, size: tauri::PhysicalSize<u32>) {
 /// just been shown. Returns whether a window was up and was minimized.
 fn foreground(app: &tauri::AppHandle, pid: u32, exe: Option<&str>, initial: bool) -> bool {
     let hidden = step_aside(app, pid, exe, initial);
-    panel_keys(app);
+    sync_windows(app);
     hidden
 }
 fn step_aside(app: &tauri::AppHandle, pid: u32, exe: Option<&str>, initial: bool) -> bool {
@@ -701,8 +727,9 @@ pub fn run() {
                 }
                 _ => {}
             }
-            // Focus, minimizing, restoring and closing change whether the panel keys bind.
-            if window.label() == MATCH
+            // Focus, minimizing, restoring and closing change whether a click activates the windows
+            // and whether the panel keys bind.
+            if WINDOWS.contains(&window.label())
                 && matches!(
                     event,
                     tauri::WindowEvent::Focused(_)
@@ -710,7 +737,7 @@ pub fn run() {
                         | tauri::WindowEvent::CloseRequested { .. }
                 )
             {
-                panel_keys(window.app_handle());
+                sync_windows(window.app_handle());
             }
         })
         .setup(move |app| {
