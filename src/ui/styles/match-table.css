@@ -161,7 +161,11 @@
   display: flex;
   align-items: center;
   min-width: 0;
-  padding: 0 12px;
+  padding: 0 10px;
+}
+.titlebar-match:not(:empty) {
+  border-right: 1px solid var(--line-strong);
+  margin-right: 3px;
 }
 .titlebar-match .match-toolbar {
   height: 100%;

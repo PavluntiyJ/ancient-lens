@@ -19,6 +19,9 @@ User-visible changes. Dates are when the change landed; 0.5.0 is the first binar
 
 ### Changed
 
+- The window header now separates the match status, in-window pages, **My profile** (with a
+  separate-window marker), the keyboard toggle pill, and window buttons into distinct zones,
+  and hides `Profiles · 0/0 loaded` and the statistics period selector while no match is active.
 - Each analysis panel has its own recommendation lane, so the left and right panels can show
   different lanes. `Alt+↑/↓` changes the left panel's lane and the new `Shift+↑/↓` the right
   panel's, matching `Alt+←/→` and `Shift+←/→`; both are rebindable in Settings. The lane you

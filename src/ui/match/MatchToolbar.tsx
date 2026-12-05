@@ -69,7 +69,7 @@ export function MatchToolbar({
               : 'Last match'
             : (phaseNames[phase ?? ''] ?? (connected ? 'Game data' : 'Waiting for a match'))}
         </strong>
-        <span className="match-id">{match && match !== '0' ? `#${match}` : 'DOTA 2'}</span>
+        {connected && <span className="match-id">{match && match !== '0' ? `#${match}` : 'DOTA 2'}</span>}
         {lingering && (
           <button className="link-button" onClick={onRelease}>
             Clear
@@ -78,33 +78,40 @@ export function MatchToolbar({
       </div>
       {/* Roster status and period live here, not in a caption row: every row of height
         counts for keeping the ten players and the analysis panels on screen together. */}
-      <div>
-        <span className="roster-status">
-          {anonymousDraft
-            ? 'Anonymous draft'
-            : `Profiles · ${loaded}/${total} loaded${privateProfiles ? ` · ${privateProfiles} private` : ''}`}
-        </span>
-        {updating && <small role="status">Updating…</small>}
-        <select
-          aria-label="Statistics period"
-          value={days}
-          onChange={(event) => {
-            const value = Number(event.target.value) as StatsDays;
-            localStorage.setItem('stats-days', String(value));
-            setDays(value);
-          }}
-        >
-          {[7, 14, 30, 90].map((value) => (
-            <option key={value} value={value}>
-              {value} days
-            </option>
-          ))}
-        </select>
-        {mode === 'spectator' && <span className="badge">SPECTATOR</span>}
-        <button className="icon-button" aria-label="Refresh match statistics" disabled={!connected} onClick={onRefresh}>
-          <RefreshCw size={15} />
-        </button>
-      </div>
+      {connected && (
+        <div>
+          <span className="roster-status">
+            {anonymousDraft
+              ? 'Anonymous draft'
+              : `Profiles · ${loaded}/${total} loaded${privateProfiles ? ` · ${privateProfiles} private` : ''}`}
+          </span>
+          {updating && <small role="status">Updating…</small>}
+          <select
+            aria-label="Statistics period"
+            value={days}
+            onChange={(event) => {
+              const value = Number(event.target.value) as StatsDays;
+              localStorage.setItem('stats-days', String(value));
+              setDays(value);
+            }}
+          >
+            {[7, 14, 30, 90].map((value) => (
+              <option key={value} value={value}>
+                {value} days
+              </option>
+            ))}
+          </select>
+          {mode === 'spectator' && <span className="badge">SPECTATOR</span>}
+          <button
+            className="icon-button"
+            aria-label="Refresh match statistics"
+            disabled={!connected}
+            onClick={onRefresh}
+          >
+            <RefreshCw size={15} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

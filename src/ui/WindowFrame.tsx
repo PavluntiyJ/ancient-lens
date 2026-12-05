@@ -40,7 +40,12 @@ export function TitleBar({
         <div className="compact-brand">{brand}</div>
       </div>
       {children}
-      {info?.overlay && <KeyboardButton />}
+      {info?.overlay && (
+        <>
+          <span className="toolbar-sep" aria-hidden="true" />
+          <KeyboardButton />
+        </>
+      )}
 
       <div className="window-controls">
         <button aria-label="Minimize window" title="Minimize" onClick={() => void windowAction('minimize')}>
