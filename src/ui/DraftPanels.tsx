@@ -16,7 +16,7 @@ import { formatDecimal, type Hero } from '../shared/domain';
 import { rankedRoles } from '../shared/roles';
 import { RoleIcon, RoleLabel, LaneIcon } from './Roles';
 import { Portrait } from './Portrait';
-import { biasLabel, LaneTip, MatchupTip, SuggestionTip } from './Tips';
+import { biasLabel, LaneTip, MatchupTip, signed as signedPoints, SuggestionTip } from './Tips';
 import type { LaneHero, LaneSummary } from '../shared/lane-summary';
 import { tip } from './Tooltip';
 import { StratzPrompt } from './StratzPrompt';
@@ -76,7 +76,7 @@ function SuggestionPage({
             // The number is the statistics alone; a preference only changes the order.
             const advantage = row.score - row.bias;
             const mark = biasLabel(row);
-            const label = `${row.hero.localized_name}${mark ? ` · ${mark}` : ''} · Advantage ${advantage > 0 ? '+' : ''}${formatDecimal(advantage, 2)} · opponents ${formatDecimal(row.counter, 2)} · allies ${formatDecimal(row.synergy, 2)} (weight ${weight}%) · position win rate ${formatDecimal(row.base)}% · ${row.coverage}/${row.expected} pairs · ${row.games.toLocaleString('en-US')} matches in position`;
+            const label = `${row.hero.localized_name}${mark ? ` · ${mark}` : ''} · Advantage ${advantage > 0 ? '+' : ''}${formatDecimal(advantage, 2)} · opponents ${formatDecimal(row.counter, 2)} · allies ${formatDecimal(row.synergy, 2)} (weight ${weight}%) · hero win rate ${signedPoints(row.winRateScore)} · position win rate ${formatDecimal(row.base)}% · ${row.coverage}/${row.expected} pairs · ${row.games.toLocaleString('en-US')} matches in position`;
             return (
               <div
                 key={row.hero.id}

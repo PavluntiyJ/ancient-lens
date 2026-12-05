@@ -31,6 +31,7 @@ const row = (id: number, score: number, synergy = 0): PositionSuggestion => ({
   base: 50,
   counter: score - synergy,
   synergy,
+  winRateScore: 0,
   games: 1000,
   coverage: 1,
   expected: 1,
@@ -63,6 +64,50 @@ describe('hero bias calibration', () => {
   it('ignores role-conflict candidates, which sit far below any real suggestion', () => {
     const input = rows([row(1, 1), row(2, 0.5), row(3, -24, -25)]);
     expect(biasUnit(input)).toBeCloseTo(0.5 / BIAS_STEP_POINTS.strong);
+  });
+});
+
+describe('hero bias with the hero win rate in the score', () => {
+  const heroes = [1, 2, 3].map(hero);
+  const data: DraftData = {
+    source: 'STRATZ',
+    fetchedAt: '',
+    rawPairs: true,
+    // Hero 2 wins 60% (shrunk 50 + 10 × 1000 / 1290), hero 3 wins 50%; both are 1 point ahead of hero 1.
+    positions: [
+      { heroId: 2, position: 'POSITION_5', week: 1, matchCount: 1000, winCount: 600 },
+      { heroId: 3, position: 'POSITION_5', week: 1, matchCount: 1000, winCount: 500 },
+    ],
+    matchups: [
+      {
+        heroId: 1,
+        with: [],
+        vs: [2, 3].map((heroId2) => ({ heroId1: 1, heroId2, matchCount: 1000, winCount: 500, synergy: -1 })),
+      },
+    ],
+  };
+  const strong = (2 * 1000) / 1290;
+  it('calibrates on scores that include the win rate part and keeps it in the number', () => {
+    const plain = scorePositions(heroes, data, [], [1]);
+    expect(plain[5].map((r) => [r.hero.id, r.counter])).toEqual([
+      [2, 1],
+      [3, 1],
+    ]);
+    expect(plain[5][0].score).toBeCloseTo(1 + strong, 10);
+    // Two heroes: the gap is 1 + strong − 1 = strong (1.55 pp, inside 0.2–3), so Strong is that gap.
+    expect(biasUnit(plain) * BIAS_STEP_POINTS.strong).toBeCloseTo(strong, 10);
+    const result = applyHeroBias(plain, on(h(3, 'prefer', 'strong')));
+    // Hero 3 gains the whole gap and draws level with hero 2 (up to rounding).
+    expect(result[5].find((r) => r.hero.id === 3)!.score).toBeCloseTo(
+      result[5].find((r) => r.hero.id === 2)!.score,
+      10,
+    );
+    expect(result[5][1].bias).toBeCloseTo(strong, 10);
+    // The statistics part, win rate included, is untouched by the bias.
+    for (const r of result[5]) {
+      expect(r.score - r.bias).toBeCloseTo(r.counter + r.synergy + r.winRateScore, 10);
+      expect(r.winRateScore).toBe(plain[5].find((p) => p.hero.id === r.hero.id)!.winRateScore);
+    }
   });
 });
 

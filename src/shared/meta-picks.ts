@@ -1,5 +1,5 @@
 import type { Hero } from './domain';
-import { MAIN_POSITION_SHARE, type DraftData } from './draft';
+import { MAIN_POSITION_SHARE, shrunkWinRate, type DraftData } from './draft';
 import type { Position } from './roles';
 
 /** A banned hero keeps its place in the ranking and is shown struck through. */
@@ -9,9 +9,7 @@ export type MetaPick = { hero: Hero; winRate: number; games: number; wins: numbe
  * hero there are specialists, and their win rate is not the hero's meta strength (Crystal
  * Maiden mid at 1% of her games, for example). */
 export const META_MAIN_POSITION_SHARE = MAIN_POSITION_SHARE;
-// Position win rates spread with τ² ≈ 8.6 pp² across rows with ≥5,000 games (STRATZ, 23 Oct 2026),
-// so k = 2500/τ² ≈ 290 games. Ranking uses the shrunk rate; the raw rate is shown.
-const META_SHRINKAGE = 290;
+// Ranking uses the shrunk rate (`shrunkWinRate`, 290 virtual games); the raw rate is shown.
 
 const valid = (row: DraftData['positions'][number]) =>
   /^POSITION_[1-5]$/.test(row.position) &&
@@ -44,7 +42,7 @@ export function metaPicks(
       games: row.matchCount,
       wins: row.winCount,
       banned: banned.has(hero.id),
-      rank: 50 + ((winRate - 50) * row.matchCount) / (row.matchCount + META_SHRINKAGE),
+      rank: shrunkWinRate(row.winCount, row.matchCount),
     });
   }
   const picks = {} as Record<Position, MetaPick[]>;
