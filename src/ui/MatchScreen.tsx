@@ -19,7 +19,7 @@ import { draftPickIds } from './match/draftPicks';
 import { laneHeroesOf, teamRolesOf } from './match/teamRoles';
 import { useDraftAdvice } from './match/useDraftAdvice';
 import { usePlayerEntries } from './match/usePlayerEntries';
-import { useSynergyWeight, useMinWinRate, useStatsFilter, useEncounterSound } from './preferences';
+import { useSynergyWeight, useMinWinRate, useHeroBias, useStatsFilter, useEncounterSound } from './preferences';
 import { Announcer, notedPlayers } from '../shared/encounters';
 import { playChime } from './sound';
 import { visibleDraftSlots, visibleDraftBans, visibleDraftHovers, visibleDraftPicks } from '../shared/live-draft';
@@ -110,6 +110,7 @@ export function MatchScreen({
   const filterKey = `${filter.mode}-${filter.rankedOnly}`;
   const synergyWeight = useSynergyWeight();
   const minWinRate = useMinWinRate();
+  const heroBias = useHeroBias();
   const { stratzDraft, stratzConnectable } = useStratzProvider(providerRevision);
   const [selected, setSelected] = useState<string>();
   const [revision, setRevision] = useState(0);
@@ -205,7 +206,14 @@ export function MatchScreen({
     error: draftError,
     setError: setDraftError,
   });
-  const { recommendations, counters, meta } = useDraftAdvice({ draftData, heroes, picks, synergyWeight });
+  const { recommendations, counters, meta } = useDraftAdvice({
+    draftData,
+    heroes,
+    picks,
+    synergyWeight,
+    heroBias,
+    ownTeam: selfTeam,
+  });
   const connect = stratzConnectable ? connectStratz : undefined;
   const adviceMessage = !connected
     ? 'Waiting for match data'

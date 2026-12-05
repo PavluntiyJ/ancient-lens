@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { StatsFilter } from '../shared/domain';
 import { MIN_WIN_RATE } from '../shared/draft';
+import { parseHeroBias, type HeroBias } from '../shared/hero-bias';
 import { rankBrackets, type BracketSetting } from '../shared/rank-bracket';
 
 const key = 'ancient-include-turbo';
@@ -142,5 +143,24 @@ export function setDisplaySettings(change: Partial<DisplaySettings>) {
     'ancient-display',
     JSON.stringify({ ...readDisplay(localStorage.getItem('ancient-display')), ...change }),
   );
+  window.dispatchEvent(new Event('stats-preferences'));
+}
+
+const heroBiasKey = 'ancient-hero-bias';
+const heroBiases = new Map<string, HeroBias>();
+/** The user's Prefer and Avoid hero lists and their strength for pick suggestions: Off by default. */
+export function useHeroBias(): HeroBias {
+  const raw = useSyncExternalStore(subscribe, () => localStorage.getItem(heroBiasKey) ?? '');
+  // One object per stored text keeps the snapshot stable and the draft advice memoised.
+  let bias = heroBiases.get(raw);
+  if (!bias) {
+    bias = parseHeroBias(raw || null);
+    heroBiases.set(raw, bias);
+  }
+  return bias;
+}
+export function setHeroBias(change: (current: HeroBias) => HeroBias) {
+  const next = change(parseHeroBias(localStorage.getItem(heroBiasKey)));
+  localStorage.setItem(heroBiasKey, JSON.stringify(parseHeroBias(JSON.stringify(next))));
   window.dispatchEvent(new Event('stats-preferences'));
 }

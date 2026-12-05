@@ -800,6 +800,24 @@
 .suggestion-tile b.negative {
   color: var(--loss-soft);
 }
+/* A hero from the user's Prefer or Avoid list: a small corner arrow explains why it moved. */
+.suggestion-tile .bias-mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 3px;
+  border-bottom-right-radius: 3px;
+  background: var(--scrim);
+  font-size: 9px;
+  font-style: normal;
+  line-height: 14px;
+}
+.suggestion-tile .bias-mark.prefer {
+  color: var(--win-soft);
+}
+.suggestion-tile .bias-mark.avoid {
+  color: var(--loss-soft);
+}
 .suggestion-empty {
   grid-column: 1 / -1;
   display: grid;

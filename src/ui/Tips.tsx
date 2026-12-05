@@ -19,6 +19,9 @@ const signed = (value: number, digits = 2) =>
 const tone = (value: number) => (value > 0 ? 'tip-positive' : value < 0 ? 'tip-negative' : undefined);
 const percent = (wins: number, games: number) => (games ? Math.round((wins / games) * 100) : 0);
 
+/** Why a suggestion moved: the hero is on the user's Prefer or Avoid list. */
+export const biasLabel = (bias: number) => (bias > 0 ? 'Preferred' : bias < 0 ? 'Avoided' : undefined);
+
 /** The role of a match player in two lines: the role, and whether the draft says so or it is a guess. */
 export function RoleTip({ role, lanes }: { role: RoleGuess; lanes?: string }) {
   const name = rankedRoles.find((item) => item.id === role.position)!.name;
@@ -108,13 +111,17 @@ export function FrequentHeroTip({
 }
 
 export function SuggestionTip({ row, weight }: { row: PositionSuggestion; weight: number }) {
+  // The advantage is the statistics alone; the user's preference only moves the ranking.
+  const advantage = row.score - row.bias;
   return (
     <TipCard
       icon={<Portrait hero={row.hero} />}
       title={row.hero.localized_name}
+      tag={biasLabel(row.bias)}
       rows={[
         ['Against opponents', signed(row.counter)],
         [`With allies (${weight}%)`, signed(row.synergy)],
+        ...(row.bias ? [['Your preference (ranking only)', signed(row.bias)] as [string, string]] : []),
         ['Win rate in position', `${formatDecimal(row.base)}%`],
         ['Known pairs', `${row.coverage} of ${row.expected}`],
         ['Matches in position', row.games.toLocaleString('en-US')],
@@ -122,7 +129,7 @@ export function SuggestionTip({ row, weight }: { row: PositionSuggestion; weight
       note="Percentage points over the position average."
     >
       <div className="tip-value">
-        <b className={tone(row.score)}>{signed(row.score)}</b>advantage
+        <b className={tone(advantage)}>{signed(advantage)}</b>advantage
       </div>
     </TipCard>
   );

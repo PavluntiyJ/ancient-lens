@@ -261,6 +261,37 @@
   width: 260px;
   margin: 0;
 }
+.hero-bias {
+  justify-items: stretch;
+}
+.hero-bias .scale-options {
+  justify-self: start;
+}
+.bias-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+.bias-list {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.bias-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 28px;
+}
+.bias-list select {
+  justify-self: start;
+  max-width: 100%;
+}
+.hero-bias.disabled .scale-options,
+.hero-bias.disabled .bias-lists {
+  opacity: 0.5;
+}
 .range-stops {
   display: flex;
   justify-content: space-between;
