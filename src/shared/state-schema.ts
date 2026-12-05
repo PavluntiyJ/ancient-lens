@@ -53,6 +53,8 @@ export const shortcutsSchema = z.strictObject({
   rightNext: z.string(),
   lanePrevious: z.string(),
   laneNext: z.string(),
+  rightLanePrevious: z.string(),
+  rightLaneNext: z.string(),
 });
 // The UI also merges older partial updates. Current IPC always sends the complete shape
 // below; .required() at the wire boundary catches removal/renaming of optional UI fields.

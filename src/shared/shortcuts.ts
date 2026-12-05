@@ -1,7 +1,18 @@
 // Rebindable keys. The same names and canonical form are used by the Rust store and the
 // settings page, so a stored combination is always in `Ctrl+Alt+Shift+Code` order.
+// `lanePrevious`/`laneNext` keep their stored names from when one lane served every panel;
+// they now belong to the left panel.
 export type ShortcutName =
-  'global' | 'profile' | 'leftPrevious' | 'leftNext' | 'rightPrevious' | 'rightNext' | 'lanePrevious' | 'laneNext';
+  | 'global'
+  | 'profile'
+  | 'leftPrevious'
+  | 'leftNext'
+  | 'rightPrevious'
+  | 'rightNext'
+  | 'lanePrevious'
+  | 'laneNext'
+  | 'rightLanePrevious'
+  | 'rightLaneNext';
 export type Shortcuts = Record<ShortcutName, string>;
 
 export const shortcutNames: { name: ShortcutName; label: string; detail: string; global?: boolean }[] = [
@@ -21,8 +32,10 @@ export const shortcutNames: { name: ShortcutName; label: string; detail: string;
   { name: 'leftNext', label: 'Left panel: next page', detail: 'Alt + → today.' },
   { name: 'rightPrevious', label: 'Right panel: previous page', detail: 'Shift + ← today.' },
   { name: 'rightNext', label: 'Right panel: next page', detail: 'Shift + → today.' },
-  { name: 'lanePrevious', label: 'Previous recommendation lane', detail: 'Alt + ↑ today.' },
-  { name: 'laneNext', label: 'Next recommendation lane', detail: 'Alt + ↓ today.' },
+  { name: 'lanePrevious', label: 'Left panel: previous recommendation lane', detail: 'Alt + ↑ today.' },
+  { name: 'laneNext', label: 'Left panel: next recommendation lane', detail: 'Alt + ↓ today.' },
+  { name: 'rightLanePrevious', label: 'Right panel: previous recommendation lane', detail: 'Shift + ↑ today.' },
+  { name: 'rightLaneNext', label: 'Right panel: next recommendation lane', detail: 'Shift + ↓ today.' },
 ];
 
 export const defaultShortcuts: Shortcuts = {
@@ -34,6 +47,8 @@ export const defaultShortcuts: Shortcuts = {
   rightNext: 'Shift+ArrowRight',
   lanePrevious: 'Alt+ArrowUp',
   laneNext: 'Alt+ArrowDown',
+  rightLanePrevious: 'Shift+ArrowUp',
+  rightLaneNext: 'Shift+ArrowDown',
 };
 
 /** Combinations the window or the operating system keeps for itself. */

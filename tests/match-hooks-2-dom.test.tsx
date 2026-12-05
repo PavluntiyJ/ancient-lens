@@ -72,32 +72,45 @@ it('keeps the shown results while the same match reloads, and clears them for an
   expect(result.current['1'].result).toBeUndefined();
 });
 
-it('starts from the saved lane and follows the own position once per match', () => {
+it('starts every panel from the saved lane and follows the own position once per match', () => {
+  localStorage.clear();
+  // The single lane saved before each panel had its own carries over to all of them.
   localStorage.setItem('preferred-lane', '2');
   const { result, rerender } = renderHook(({ match, position }) => useLaneChoice(match, true, position), {
     initialProps: { match: '500', position: undefined as 1 | 2 | 3 | 4 | 5 | undefined },
   });
-  expect(result.current.lane).toBe(2);
+  expect(result.current.lanes).toEqual({ left: 2, right: 2, third: 2 });
   rerender({ match: '500', position: 2 });
-  expect(result.current.lane).toBe(laneForPosition(2));
-  // The user picks another lane; a later position report in the same match leaves it.
-  act(() => result.current.setLane(0));
+  const own = laneForPosition(2);
+  expect(result.current.lanes).toEqual({ left: own, right: own, third: own });
+  // The user picks the right panel's lane; a later position report in the same match leaves
+  // it but still moves no other panel either, since each followed the position once.
+  act(() => result.current.setLane('right', 0));
   rerender({ match: '500', position: 1 });
-  expect(result.current.lane).toBe(0);
-  expect(localStorage.getItem('preferred-lane')).toBe('0');
+  expect(result.current.lanes).toEqual({ left: own, right: 0, third: own });
+  expect(localStorage.getItem('preferred-lane-right')).toBe('0');
+  expect(localStorage.getItem('preferred-lane')).toBe('2');
+  // A new match follows the position in every panel again.
   rerender({ match: '501', position: 1 });
-  expect(result.current.lane).toBe(laneForPosition(1));
+  const next = laneForPosition(1);
+  expect(result.current.lanes).toEqual({ left: next, right: next, third: next });
 });
 
-it('cycles the lane with the stored keys only while active', () => {
+it('cycles each panel lane with its own keys only while active', () => {
+  localStorage.clear();
   const { result, rerender } = renderHook(({ active }) => useLaneChoice('500', active, undefined), {
     initialProps: { active: true },
   });
+  // Alt+↑ moves the left panel, Shift+↓ the right one; the third panel has no keys.
   fireEvent.keyDown(window, { key: 'ArrowUp', code: 'ArrowUp', altKey: true });
-  expect(result.current.lane).toBe(draftLanes.length - 1);
+  expect(result.current.lanes).toEqual({ left: draftLanes.length - 1, right: 0, third: 0 });
+  fireEvent.keyDown(window, { key: 'ArrowDown', code: 'ArrowDown', shiftKey: true });
+  expect(result.current.lanes).toEqual({ left: draftLanes.length - 1, right: 1, third: 0 });
+  expect(localStorage.getItem('preferred-lane-right')).toBe('1');
   rerender({ active: false });
   fireEvent.keyDown(window, { key: 'ArrowUp', code: 'ArrowUp', altKey: true });
-  expect(result.current.lane).toBe(draftLanes.length - 1);
+  fireEvent.keyDown(window, { key: 'ArrowDown', code: 'ArrowDown', shiftKey: true });
+  expect(result.current.lanes).toEqual({ left: draftLanes.length - 1, right: 1, third: 0 });
 });
 
 it('keeps a bracket for the match once it rests on ranks', () => {

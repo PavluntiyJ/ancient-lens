@@ -180,7 +180,7 @@ export function MatchScreen({
   // The suggestion lane follows the own assigned role once per match.
   const ownLanes = [...draftSlots.radiant, ...draftSlots.dire].find((row) => row.isSelf)?.lanes ?? [];
   const ownPosition = ownLanes.length === 1 ? ownLanes[0] : undefined;
-  const { lane, setLane } = useLaneChoice(match, active, ownPosition);
+  const { lanes: panelLanes, setLane } = useLaneChoice(match, active, ownPosition);
   const picks = draftPickIds(livePicks, liveHovers, liveBans, heroes);
   const { pickedIds } = picks;
   // Hero statistics for the match's rank bracket.
@@ -231,35 +231,40 @@ export function MatchScreen({
   );
   const roster = { live, draftSlots, anonymousDraft, heroOf };
   const teamRoles = teamRolesOf({ ...roster, entries, draftData });
-  const pages = analysisPages({
-    match,
-    selfTeam,
-    ownSide,
-    otherSide,
-    heroes,
-    draftSlots,
+  const summary = laneSummary(
+    laneHeroesOf('radiant', { ...roster, teamRoles }),
+    laneHeroesOf('dire', { ...roster, teamRoles }),
     draftData,
-    draftBusy,
-    draftError,
-    stratzDraft,
-    connected,
-    connect,
-    recommendations,
-    counters,
-    meta,
-    lanes: laneSummary(
-      laneHeroesOf('radiant', { ...roster, teamRoles }),
-      laneHeroesOf('dire', { ...roster, teamRoles }),
-      draftData,
-      synergyWeight,
-    ),
-    adviceMessage,
-    pickCount: livePicks.length,
-    liveHovers,
-    lane,
     synergyWeight,
-    minWinRate,
-  });
+  );
+  // Each panel has its own recommendation lane, so each gets pages built for it.
+  const pagesFor = (lane: number) =>
+    analysisPages({
+      match,
+      selfTeam,
+      ownSide,
+      otherSide,
+      heroes,
+      draftSlots,
+      draftData,
+      draftBusy,
+      draftError,
+      stratzDraft,
+      connected,
+      connect,
+      recommendations,
+      counters,
+      meta,
+      lanes: summary,
+      adviceMessage,
+      pickCount: livePicks.length,
+      liveHovers,
+      lane,
+      synergyWeight,
+      minWinRate,
+    });
+  const leftPages = pagesFor(panelLanes.left);
+  const rightPages = pagesFor(panelLanes.right);
   return (
     <section className="match-screen" aria-label="Match and draft">
       {inTitleBar(
@@ -329,37 +334,41 @@ export function MatchScreen({
           <AnalysisCarousel
             key={`left-${match}`}
             label="Left panel"
-            pages={pages}
+            pages={leftPages}
             initial={0}
             panel="left"
             active={active}
-            lane={lane}
-            setLane={setLane}
+            lane={panelLanes.left}
+            setLane={(index) => setLane('left', index)}
           />
           <AnalysisCarousel
             key={`right-${match}`}
             label="Right panel"
-            pages={pages}
-            initial={pages.findIndex((page) => page.id === `suggest-${ownSide}`)}
+            pages={rightPages}
+            initial={rightPages.findIndex((page) => page.id === `suggest-${ownSide}`)}
             panel="right"
             active={active}
-            lane={lane}
-            setLane={setLane}
+            lane={panelLanes.right}
+            setLane={(index) => setLane('right', index)}
           />
-          {wide && (
-            <AnalysisCarousel
-              key={`third-${match}`}
-              label="Third panel"
-              pages={pages}
-              initial={Math.max(
-                0,
-                pages.findIndex((page) => page.id === 'meta'),
-              )}
-              active={active}
-              lane={lane}
-              setLane={setLane}
-            />
-          )}
+          {wide &&
+            (() => {
+              const thirdPages = pagesFor(panelLanes.third);
+              return (
+                <AnalysisCarousel
+                  key={`third-${match}`}
+                  label="Third panel"
+                  pages={thirdPages}
+                  initial={Math.max(
+                    0,
+                    thirdPages.findIndex((page) => page.id === 'meta'),
+                  )}
+                  active={active}
+                  lane={panelLanes.third}
+                  setLane={(index) => setLane('third', index)}
+                />
+              );
+            })()}
         </div>
       </div>
       {!anonymousDraft && selected && (

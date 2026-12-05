@@ -27,6 +27,8 @@ const local: LocalState = {
     rightNext: 'Shift+ArrowRight',
     lanePrevious: 'Alt+ArrowUp',
     laneNext: 'Alt+ArrowDown',
+    rightLanePrevious: 'Shift+ArrowUp',
+    rightLaneNext: 'Shift+ArrowDown',
   },
 };
 const info = (extra: Partial<AppInfo>): AppInfo => ({

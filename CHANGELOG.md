@@ -19,6 +19,10 @@ User-visible changes. Dates are when the change landed; 0.5.0 is the first binar
 
 ### Changed
 
+- Each analysis panel has its own recommendation lane, so the left and right panels can show
+  different lanes. `Alt+↑/↓` changes the left panel's lane and the new `Shift+↑/↓` the right
+  panel's, matching `Alt+←/→` and `Shift+←/→`; both are rebindable in Settings. The lane you
+  had chosen carries over to every panel, and your assigned position still sets them all.
 - **Pick suggestions** now count the hero's own win rate in the position: 0.2 × (its win rate,
   adjusted for sample size, − 50) is added to the score, and the hover card shows it as **Hero
   win rate**. An offline check on about 150,000 finished matches found it the one change that
@@ -35,7 +39,7 @@ User-visible changes. Dates are when the change landed; 0.5.0 is the first binar
 - **Manual draft**, **Manual roster**, and **GSI diagnostics** now show plain titles with a back
   link to their parent screen, and **GSI diagnostics** displays the active overlay shortcut
   instead of a fixed `Alt + Num 5`.
-- On Windows the analysis panel keys (`Alt+←/→`, `Shift+←/→`, `Alt+↑/↓`) work while the
+- On Windows the analysis panel keys (`Alt`/`Shift` with the arrows) work while the
   match window is up over the game. Before, they reached the game unless the window had been
   given the keyboard first. The game gets them back when the window is hidden or minimized.
   Over the desktop or another program, a click now activates the windows as usual, so the

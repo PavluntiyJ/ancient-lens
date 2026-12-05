@@ -54,9 +54,10 @@ STRATZ service the slider is disabled, since there are no suggestions to weigh.
   to both teams.
 - Picked and banned heroes are excluded. A hovered, unconfirmed hero remains a
   candidate and is included in the tentative draft separately.
-- The lane is shared by both panels (`Alt+↑/↓`). In your own match the assigned
-  position sets it once: 1/5 → Safe, 2 → Mid, 3/4 → Off. A manual lane choice for
-  that match is preserved.
+- Each panel has its own lane: `Alt+↑/↓` changes the left panel's, `Shift+↑/↓` the
+  right panel's, and the third panel of a wide window changes by its lane menu. In
+  your own match the assigned position sets every panel's lane once: 1/5 → Safe,
+  2 → Mid, 3/4 → Off. A manual lane choice for that match is preserved in that panel.
 - Your side is labelled **your team**.
 - Core/Support groups and lanes use eligible STRATZ positions. A flexible hero
   can appear in both groups. This grouping is our adaptation.
