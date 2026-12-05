@@ -129,6 +129,21 @@ export function shortcutFromEvent(event: KeyboardEvent): string | null {
   return [...parts, key].join('+');
 }
 
+/** A key press of a stored combination, or null when it is not one. */
+export function shortcutEvent(combo: string): KeyboardEventInit | null {
+  const normalized = normalizeShortcut(combo);
+  if (!normalized) return null;
+  const parts = normalized.split('+');
+  const code = parts.pop()!;
+  return {
+    code,
+    key: code,
+    ctrlKey: parts.includes('Ctrl'),
+    altKey: parts.includes('Alt'),
+    shiftKey: parts.includes('Shift'),
+  };
+}
+
 export function matchesShortcut(
   event: Pick<KeyboardEvent, 'code' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'>,
   combo: string,

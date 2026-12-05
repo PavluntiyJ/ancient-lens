@@ -23,6 +23,11 @@ User-visible changes. Dates are when the change landed; 0.5.0 is the first binar
 
 ### Fixed
 
+- On Windows the analysis panel keys (`Alt+←/→`, `Shift+←/→`, `Alt+↑/↓`) work while the
+  match window is up over the game. Before, they reached the game unless the window had been
+  given the keyboard first. The game gets them back when the window is hidden or minimized.
+  Over the desktop or another program, a click now activates the windows as usual, so the
+  keys work there too.
 - The local Dota 2 GSI receiver rejects packets with excessive JSON nesting or too many values.
 - All Random and Captains Draft matches from STRATZ are named instead of shown without a mode.
 - With memory reading on, the match screen no longer shows the enemy team's roles during

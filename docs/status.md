@@ -65,6 +65,11 @@ or unverified, and what is planned.
   shortcuts are global by design, so only the X11 key-grab fallback follows the rule, and that
   path has not been run on a desktop; on **Wayland** the active window is unknown, so the keys
   work everywhere and the setting is disabled.
+- **Panel keys over the game:** on Windows the analysis panel keys are bound globally while the
+  match window is up over the game, so they page it without a click, and away from the game a
+  click activates the windows. Checked live with Dota on Windows. On Linux they still need the
+  match window to have the keyboard: the desktop portal binds shortcuts once, not per window
+  state, and the X11 fallback has not been extended.
 - **Recorded matches** have no damage, net worth or game mode until a provider has the
   match; participant GSI does not send them.
 - **Parties** are inferred from the 20 latest public matches of each player (STRATZ through the

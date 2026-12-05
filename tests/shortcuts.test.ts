@@ -4,6 +4,7 @@ import {
   matchesShortcut,
   normalizeShortcut,
   shortcutConflicts,
+  shortcutEvent,
   shortcutFromEvent,
   shortcutNames,
   shortcutProblem,
@@ -78,5 +79,26 @@ describe('profile window key', () => {
     expect(shortcutProblem(defaultShortcuts, 'global', 'Alt+Numpad6')).toContain('Show or hide the profile window');
     expect(shortcutProblem(defaultShortcuts, 'profile', 'Alt+ArrowLeft')).toContain('Left panel: previous page');
     expect(shortcutProblem(defaultShortcuts, 'profile', 'Alt+F4')).toContain('closes the window');
+  });
+});
+
+describe('panel key replay', () => {
+  it('turns every stored panel key into a press its own handler matches', () => {
+    for (const name of [
+      'leftPrevious',
+      'leftNext',
+      'rightPrevious',
+      'rightNext',
+      'lanePrevious',
+      'laneNext',
+    ] as const) {
+      const init = shortcutEvent(defaultShortcuts[name]);
+      expect(init).not.toBeNull();
+      expect(matchesShortcut(key(init!.code!, init!), defaultShortcuts[name])).toBe(true);
+    }
+  });
+  it('normalizes a loosely written combination and refuses an invalid one', () => {
+    expect(shortcutEvent('shift+right')).toMatchObject({ code: 'ArrowRight', shiftKey: true, altKey: false });
+    expect(shortcutEvent('ArrowRight')).toBeNull();
   });
 });
