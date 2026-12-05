@@ -369,18 +369,38 @@
   width: 100%;
   margin: 0;
 }
+.analysis-panel .lane-dots {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 3px;
+  margin-top: 6px;
+}
 .analysis-panel .lane-dots button {
-  width: 26px;
-  height: 26px;
-  padding: 0;
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
 }
-.analysis-panel .lane-dots span {
-  width: 8px;
-  height: 8px;
+.analysis-panel .lane-dots button:hover {
+  color: var(--text);
+  background: var(--overlay-faint);
 }
-.analysis-panel .lane-dots [aria-pressed='true'] span {
-  background: var(--accent);
-  box-shadow: 0 0 6px var(--accent);
+.analysis-panel .lane-dots [aria-pressed='true'] {
+  background: var(--raised);
+  border-color: var(--accent);
+  color: var(--text);
+}
+.analysis-panel .lane-dots .panel-tab.radiant[aria-pressed='true'] {
+  color: var(--radiant);
+}
+.analysis-panel .lane-dots .panel-tab.dire[aria-pressed='true'] {
+  color: var(--dire);
 }
 .lane-select {
   width: auto;
@@ -826,26 +846,6 @@
   color: var(--muted);
   font-size: var(--fs-base);
   background: var(--sunken);
-}
-.lane-dots {
-  display: flex;
-  justify-content: center;
-  gap: 4px;
-  margin-top: 8px;
-}
-.lane-dots button {
-  display: grid;
-  place-items: center;
-  padding: 4px;
-}
-.lane-dots span {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--line-strong);
-}
-.lane-dots [aria-pressed='true'] span {
-  background: var(--text);
 }
 /* A banned meta pick keeps its place, struck through. */
 .ban-portrait {

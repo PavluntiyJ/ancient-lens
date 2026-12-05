@@ -243,10 +243,12 @@ export function DraftSuggestions({
   );
 }
 
-/** `name` labels the dot and the panel; `title` may add colour (team names). */
+/** `name` labels the panel and screen-reader control; `shortName` labels the visible tab; `title` may add colour (team names). */
 export type AnalysisPage = {
   id: string;
   name: string;
+  shortName?: string;
+  tone?: 'radiant' | 'dire';
   title: ReactNode;
   lane?: boolean;
   busy?: boolean;
@@ -338,11 +340,14 @@ export function AnalysisCarousel({
         {pages.map((item, position) => (
           <button
             key={item.id}
+            type="button"
+            className={item.tone ? `panel-tab ${item.tone}` : 'panel-tab'}
             aria-label={`${label}: ${item.name}`}
+            title={item.name}
             aria-pressed={position === index}
             onClick={() => setSelected(item.id)}
           >
-            <span />
+            {item.shortName ?? item.name}
           </button>
         ))}
       </div>

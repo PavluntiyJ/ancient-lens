@@ -19,6 +19,9 @@ User-visible changes. Dates are when the change landed; 0.5.0 is the first binar
 
 ### Changed
 
+- The analysis panels under the match table now show short named view tabs (`Matchups`, `Lanes`,
+  `Rad picks`, `Dire picks`, `Meta`, `vs Dire`, `vs Rad` / `Your picks`, `Counters`) instead of
+  anonymous dots, keeping the full panel names for tooltips and screen readers.
 - **Settings** now opens with a compact connection status strip that jumps to each section,
   uses one inline-icon heading style and consistent setting rows across panels, lays out
   **Appearance** and **Sound** options in rows, and shows the platform and version badge under
