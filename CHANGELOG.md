@@ -6,10 +6,10 @@ User-visible changes. Dates are when the change landed; 0.5.0 is the first binar
 
 ### Added
 
-- **Settings → Match statistics → Hero bias**: Prefer and Avoid hero lists with a strength (Off,
-  Light, Medium, Strong) that move those heroes up or down in the pick suggestions for your own
-  team. Off by default; positions, bans and the win rate filter still apply, and counter and meta
-  picks are unchanged.
+- **Settings → Match statistics → Hero bias**: a list of heroes you prefer or avoid, each with its
+  own strength (Light, Medium or Strong), added from a searchable grid of portraits. They move up
+  or down in the pick suggestions for your own team. Off by default; positions, bans and the win
+  rate filter still apply, and counter and meta picks are unchanged.
 - The profile history has a **Type** column between **Hero** and **Time**: the game mode, the
   lobby type (Ranked, Unranked, Battle Cup, Tournament or Lobby) and how many players queued
   together, from STRATZ or OpenDota party data. It replaces the Mode column, which showed only

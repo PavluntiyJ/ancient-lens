@@ -75,7 +75,7 @@ function SuggestionPage({
           {rows.slice(current * 6, current * 6 + 6).map((row) => {
             // The number is the statistics alone; a preference only changes the order.
             const advantage = row.score - row.bias;
-            const mark = biasLabel(row.bias);
+            const mark = biasLabel(row);
             const label = `${row.hero.localized_name}${mark ? ` · ${mark}` : ''} · Advantage ${advantage > 0 ? '+' : ''}${formatDecimal(advantage, 2)} · opponents ${formatDecimal(row.counter, 2)} · allies ${formatDecimal(row.synergy, 2)} (weight ${weight}%) · position win rate ${formatDecimal(row.base)}% · ${row.coverage}/${row.expected} pairs · ${row.games.toLocaleString('en-US')} matches in position`;
             return (
               <div

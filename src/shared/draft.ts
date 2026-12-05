@@ -28,6 +28,8 @@ export type PositionSuggestion = {
   /** The user's hero preference (Settings → Hero bias) already inside `score`: 0 from
    * `scorePositions`, set by `applyHeroBias`. Counter and synergy never include it. */
   bias: number;
+  /** Strength of the preference behind a non-zero `bias`. */
+  biasStrength?: 'light' | 'medium' | 'strong';
   base: number;
   counter: number;
   synergy: number;

@@ -20,7 +20,11 @@ const tone = (value: number) => (value > 0 ? 'tip-positive' : value < 0 ? 'tip-n
 const percent = (wins: number, games: number) => (games ? Math.round((wins / games) * 100) : 0);
 
 /** Why a suggestion moved: the hero is on the user's Prefer or Avoid list. */
-export const biasLabel = (bias: number) => (bias > 0 ? 'Preferred' : bias < 0 ? 'Avoided' : undefined);
+export function biasLabel(row: Pick<PositionSuggestion, 'bias' | 'biasStrength'>) {
+  if (!row.bias) return undefined;
+  const strength = row.biasStrength ? ` · ${row.biasStrength[0]!.toUpperCase()}${row.biasStrength.slice(1)}` : '';
+  return `${row.bias > 0 ? 'Preferred' : 'Avoided'}${strength}`;
+}
 
 /** The role of a match player in two lines: the role, and whether the draft says so or it is a guess. */
 export function RoleTip({ role, lanes }: { role: RoleGuess; lanes?: string }) {
@@ -117,7 +121,7 @@ export function SuggestionTip({ row, weight }: { row: PositionSuggestion; weight
     <TipCard
       icon={<Portrait hero={row.hero} />}
       title={row.hero.localized_name}
-      tag={biasLabel(row.bias)}
+      tag={biasLabel(row)}
       rows={[
         ['Against opponents', signed(row.counter)],
         [`With allies (${weight}%)`, signed(row.synergy)],
