@@ -19,14 +19,15 @@ user-visible changes in the [changelog](../CHANGELOG.md).
 
 ## Development
 
-| Document                                | Purpose                                                              |
-| --------------------------------------- | -------------------------------------------------------------------- |
-| [Architecture](dev/architecture.md)     | Processes, source map, IPC, storage and trust boundaries             |
-| [Native readers](dev/native-reader.md)  | Memory readers: discovery, validation, verified builds, game updates |
-| [Verification](dev/verification.md)     | Checks and the claims they support                                   |
-| [AI development tools](dev/ai-tools.md) | Project MCP setup for Claude Code, Codex and OpenCode                |
-| [Release preparation](dev/releases.md) | Version files, documentation, platform checks and draft publication |
-| [Status and roadmap](status.md)         | Known limitations and planned work                                   |
+| Document                                      | Purpose                                                              |
+| --------------------------------------------- | -------------------------------------------------------------------- |
+| [Architecture](dev/architecture.md)           | Processes, source map, IPC, storage and trust boundaries             |
+| [Native readers](dev/native-reader.md)        | Memory readers: discovery, validation, verified builds, game updates |
+| [Verification](dev/verification.md)           | Checks and the claims they support                                   |
+| [AI development tools](dev/ai-tools.md)       | Project MCP setup for Claude Code, Codex and OpenCode                |
+| [Release preparation](dev/releases.md)        | Version files, documentation, platform checks and draft publication  |
+| [Draft score backtest](dev/draft-backtest.md) | How well the pick score predicts wins, and tested changes            |
+| [Status and roadmap](status.md)               | Known limitations and planned work                                   |
 
 ## Screenshots
 
