@@ -218,7 +218,7 @@ settings. `matches.json` beside it is the match journal: while the app runs, eac
 match you play is recorded from GSI at post-game (hero, result, duration, K/D/A,
 LH/DN, GPM/XPM), later completed by match ID from STRATZ or OpenDota, and shown
 in the profile even when the account's match data is private. Display and
-statistics preferences (scale, columns, Turbo, ranked only, synergy weight) live
+statistics preferences (scale, columns, Turbo, ranked only, synergy weight, hero bias) live
 in the window's local storage. The default directory is `%APPDATA%\Ancient Lens` on Windows and
 `~/.config/Ancient Lens` on Linux (or `$XDG_CONFIG_HOME/Ancient Lens`). The exact
 path appears in Settings. Writes are atomic; invalid state is preserved, and

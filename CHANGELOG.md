@@ -6,6 +6,10 @@ User-visible changes. Dates are when the change landed; 0.5.0 is the first binar
 
 ### Added
 
+- **Settings → Match statistics → Hero bias**: a list of heroes you prefer or avoid, each with its
+  own strength (Light, Medium or Strong), added from a searchable grid of portraits. They move up
+  or down in the pick suggestions for your own team. Off by default; positions, bans and the win
+  rate filter still apply, and counter and meta picks are unchanged.
 - The profile history has a **Type** column between **Hero** and **Time**: the game mode, the
   lobby type (Ranked, Unranked, Battle Cup, Tournament or Lobby) and how many players queued
   together, from STRATZ or OpenDota party data. It replaces the Mode column, which showed only
@@ -19,6 +23,11 @@ User-visible changes. Dates are when the change landed; 0.5.0 is the first binar
   different lanes. `Alt+↑/↓` changes the left panel's lane and the new `Shift+↑/↓` the right
   panel's, matching `Alt+←/→` and `Shift+←/→`; both are rebindable in Settings. The lane you
   had chosen carries over to every panel, and your assigned position still sets them all.
+- **Pick suggestions** now count the hero's own win rate in the position: 0.2 × (its win rate,
+  adjusted for sample size, − 50) is added to the score, and the hover card shows it as **Hero
+  win rate**. An offline check on about 150,000 finished matches found it the one change that
+  clearly improves how well the score tells winners apart. A hero still needs a known pair against
+  the picks to be suggested, and the minimum win rate filter still reads the plain rate.
 - The Python launchers (`launch-fedora.py`, `start-personal-stratz.py`) are gone: **Connect
   STRATZ** in Settings is the one way to connect, also in a source build. A token they saved
   is still found, and the `ancient-lens-stats` unit they installed is ignored once its script
@@ -27,6 +36,9 @@ User-visible changes. Dates are when the change landed; 0.5.0 is the first binar
 
 ### Fixed
 
+- **Manual draft**, **Manual roster**, and **GSI diagnostics** now show plain titles with a back
+  link to their parent screen, and **GSI diagnostics** displays the active overlay shortcut
+  instead of a fixed `Alt + Num 5`.
 - On Windows the analysis panel keys (`Alt`/`Shift` with the arrows) work while the
   match window is up over the game. Before, they reached the game unless the window had been
   given the keyboard first. The game gets them back when the window is hidden or minimized.

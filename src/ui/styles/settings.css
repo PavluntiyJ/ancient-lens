@@ -261,6 +261,127 @@
   width: 260px;
   margin: 0;
 }
+.hero-bias {
+  justify-items: stretch;
+  gap: 4px;
+}
+.hero-bias > label {
+  justify-self: start;
+}
+.hero-search {
+  position: relative;
+  justify-self: start;
+  width: 260px;
+  max-width: 100%;
+  margin-top: 8px;
+}
+.hero-search input {
+  width: 100%;
+}
+/* A layer over the page, so opening the picker does not move the settings below it. */
+.hero-search-popover {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  left: 0;
+  width: 420px;
+  max-width: 90vw;
+  max-height: 320px;
+  overflow-y: auto;
+  margin-top: 2px;
+  padding: 6px 8px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--raised);
+  box-shadow: 0 4px 12px var(--scrim);
+}
+.hero-search-popover h4 {
+  margin: 6px 0 4px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.hero-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.hero-cell {
+  position: relative;
+  border-radius: 3px;
+  outline-offset: 1px;
+  cursor: pointer;
+}
+.hero-cell .portrait {
+  display: grid;
+  width: 100%;
+  border-radius: 3px;
+}
+.hero-cell.active {
+  outline: 2px solid var(--accent);
+}
+.hero-cell.added {
+  cursor: default;
+}
+.hero-cell.added .portrait {
+  opacity: 0.35;
+}
+.hero-cell.added svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  color: var(--win-soft);
+}
+.bias-hero .portrait {
+  width: 40px;
+  flex: none;
+}
+.bias-rows {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.bias-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.bias-hero {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 170px;
+}
+/* The side and strength controls of a hero: the look of the scale buttons, under their own
+   class so the interface scale selector (.scale-options) stays unique on the page. */
+.bias-segments {
+  display: flex;
+  gap: 4px;
+  padding: 2px;
+  background: var(--sunken);
+  border-radius: 5px;
+}
+.bias-segments button {
+  min-width: 0;
+  padding: 2px 8px;
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.bias-segments button[aria-pressed='true'] {
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: inset 0 -2px var(--accent);
+}
+.hero-bias.disabled .hero-search,
+.hero-bias.disabled .bias-rows {
+  opacity: 0.5;
+}
 .range-stops {
   display: flex;
   justify-content: space-between;

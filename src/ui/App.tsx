@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode, type CSSProperties } from 'react';
-import { Crosshair, Search, X } from 'lucide-react';
+import { ArrowLeft, Crosshair, Search, X } from 'lucide-react';
 import {
   applyStateUpdate,
   type AppInfo,
@@ -18,7 +18,7 @@ import { MatchScreen } from './MatchScreen';
 import { MatchViewport } from './MatchViewport';
 import { ItemsPage } from './ItemsPage';
 import type { SettingsSection } from './settings/sections';
-import { HeaderNav, type Page } from './HeaderNav';
+import { HeaderNav, parentPage, type Page } from './HeaderNav';
 import { TooltipLayer } from './Tooltip';
 import { ShortcutsProvider } from './shortcut-context';
 import { defaultShortcuts } from '../shared/shortcuts';
@@ -287,10 +287,10 @@ export function App() {
               <ItemsPage live={live} connected={connected} ownAccountId={local.accountId} active={page === 'items'} />
             </div>
             <div hidden={page !== 'draft'}>
-              <Draft active={page === 'draft'} />
+              <Draft active={page === 'draft'} back={() => open(parentPage.draft!)} />
             </div>
             <div hidden={page !== 'roster'}>
-              <Roster active={page === 'roster'} notes={local.notes} />
+              <Roster active={page === 'roster'} notes={local.notes} back={() => open(parentPage.roster!)} />
             </div>
             <Suspense fallback={null}>
               {page === 'notes' && <Notes local={local} update={updateLocal} focus={notesFocus} />}
@@ -300,6 +300,7 @@ export function App() {
                   connected={connected}
                   info={info}
                   setup={() => openSettings('settings-game')}
+                  back={() => open(parentPage.live!)}
                 />
               )}
               {page === 'settings' && (
@@ -342,9 +343,28 @@ export function App() {
   );
 }
 
-export function PageHeading({ eyebrow, title, description }: { eyebrow: string; title: string; description: string }) {
+export function PageHeading({
+  back,
+  title,
+  description,
+}: {
+  back?: { label: string; onClick(): void };
+  title: string;
+  description: string;
+}) {
   return (
-    <div className="page-heading" data-section={eyebrow}>
+    <div className="page-heading">
+      {back && (
+        <button
+          type="button"
+          className="page-back text-button"
+          aria-label={`Back to ${back.label}`}
+          onClick={back.onClick}
+        >
+          <ArrowLeft size={15} aria-hidden="true" />
+          {back.label}
+        </button>
+      )}
       <h1>{title}</h1>
       <p>{description}</p>
     </div>

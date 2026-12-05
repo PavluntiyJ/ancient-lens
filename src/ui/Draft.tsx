@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { RotateCcw, Sparkles, Swords, X } from 'lucide-react';
 import { formatDecimal, type DraftInput, type DraftResult, type Hero } from '../shared/domain';
 import { api, Empty, errorMessage, Notice, number, PageHeading } from './App';
+import { pageName, parentPage } from './HeaderNav';
 
-export function Draft({ active }: { active: boolean }) {
+export function Draft({ active, back }: { active: boolean; back?(): void }) {
   const [heroes, setHeroes] = useState<Hero[]>([]);
   const [input, setInput] = useState<DraftInput>({ allies: [], enemies: [], bans: [], role: '' });
   const [target, setTarget] = useState<'allies' | 'enemies' | 'bans'>('enemies');
@@ -52,8 +53,8 @@ export function Draft({ active }: { active: boolean }) {
   return (
     <>
       <PageHeading
-        eyebrow="01 / BEFORE THE MATCH"
-        title="A strong draft starts here"
+        back={back ? { label: pageName(parentPage.draft!), onClick: back } : undefined}
+        title="Manual draft"
         description="Select the heroes already picked. Compare candidates using their statistics against the enemy team."
       />
       <Notice>

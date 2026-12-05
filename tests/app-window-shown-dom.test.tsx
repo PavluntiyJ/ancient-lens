@@ -98,7 +98,7 @@ it('returns to Match and draft from every match-window section on window:shown',
         fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
         const diagBtn = await screen.findByRole('button', { name: 'Open GSI diagnostics' });
         fireEvent.click(diagBtn);
-        await waitFor(() => expect(screen.getByRole('heading', { name: 'Current match' })).toBeTruthy());
+        await waitFor(() => expect(screen.getByRole('heading', { name: 'GSI diagnostics' })).toBeTruthy());
       },
     },
     {

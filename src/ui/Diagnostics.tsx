@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { Activity, ArrowRight } from 'lucide-react';
 import { formatDuration, type AppInfo, type LiveState } from '../shared/domain';
 import { Empty, Notice, number, PageHeading, Stat } from './App';
+import { pageName, parentPage } from './HeaderNav';
+import { Keycaps } from './Keycaps';
+import { useShortcuts } from './shortcut-context';
 
 /** What Dota 2 sends through Game State Integration right now, to check the connection. */
 export function Diagnostics({
@@ -9,17 +12,21 @@ export function Diagnostics({
   connected,
   info,
   setup,
+  back,
 }: {
   live: LiveState;
   connected: boolean;
   info?: AppInfo;
   setup(): void;
+  back?(): void;
 }) {
+  const shortcuts = useShortcuts();
+  const binding = info?.shortcut === false ? '' : info?.shortcutTrigger || shortcuts.global;
   return (
     <>
       <PageHeading
-        eyebrow="IN GAME"
-        title="Current match"
+        back={back ? { label: pageName(parentPage.live!), onClick: back } : undefined}
+        title="GSI diagnostics"
         description="Statistics sent locally by Dota 2 through Game State Integration."
       />
       <div className="live-layout">
@@ -29,8 +36,14 @@ export function Diagnostics({
         <section className="panel">
           <h2>Keep the match in view</h2>
           <p className="muted">
-            Press Alt + Num 5 to bring this window over the game and again to hide it. Closing the window keeps Ancient
-            Lens in the tray.
+            {binding ? (
+              <>
+                Press <Keycaps combo={binding} /> to bring this window over the game and again to hide it. Closing the
+                window keeps Ancient Lens in the tray.
+              </>
+            ) : (
+              'No overlay shortcut is bound. Set one in Settings, or use the tray icon to show or hide this window.'
+            )}
           </p>
           {info?.wayland && (
             <Notice>

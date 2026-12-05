@@ -1,4 +1,5 @@
 import { MIN_WIN_RATE } from '../../shared/draft';
+import { HeroBiasSettings } from './HeroBias';
 import { rankBrackets, type BracketSetting } from '../../shared/rank-bracket';
 import {
   setIncludeTurbo,
@@ -144,6 +145,7 @@ export function MatchStatisticsSettings({ suggestions }: { suggestions?: boolean
           Hides suggested heroes whose win rate in that position is not above the threshold. Off by default.
         </p>
       </div>
+      <HeroBiasSettings suggestions={suggestions} />
     </section>
   );
 }

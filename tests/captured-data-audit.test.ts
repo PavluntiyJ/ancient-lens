@@ -144,10 +144,19 @@ audit('checks 25-cell matrices, candidate exclusions and complete score decompos
     expect(matrix.flat()).toHaveLength(25);
     const excluded = [...allies, ...enemies];
     const rows = scorePositions(heroes, data, allies, enemies, [14]);
+    for (const [position, list] of Object.entries(rows))
+      for (const row of list) {
+        const source = data.positions.find((p) => p.heroId === row.hero.id && p.position === `POSITION_${position}`)!;
+        // Hero win rate: 0.2 × ((wins + 0.5 × 290) / (games + 290) − 0.5) in points, from the raw counts.
+        expect(row.winRateScore).toBeCloseTo(
+          20 * ((source.winCount + 0.5 * 290) / (source.matchCount + 290) - 0.5),
+          10,
+        );
+      }
     for (const row of Object.values(rows).flat()) {
       expect([...excluded, 14]).not.toContain(row.hero.id);
       expect(Number.isFinite(row.score)).toBe(true);
-      expect(row.score).toBeCloseTo(row.counter + row.synergy, 12);
+      expect(row.score).toBeCloseTo(row.counter + row.synergy + row.winRateScore, 12);
       const enemyPairs = enemies.map((id) => measuredPair(id, row.hero.id, 'vs'));
       expect(row.counter).toBeCloseTo(
         -enemyPairs.reduce<number>((sum, value) => sum + (value ?? 0), 0) / enemies.length,
