@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   MIN_PAIR_GAMES,
   PAIR_SHRINKAGE,
+  POSITION_WIN_RATE_SHRINKAGE,
+  WIN_RATE_WEIGHT,
   draftWarmBatches,
   matchupAdvantage,
   pairAdvantage,
   scorePositions,
+  shrunkWinRate,
   mergeDraft,
   missingDraftIds,
   type DraftData,
@@ -82,14 +85,96 @@ it('colours the displayed win rate rather than making every value green', () => 
   expect(winRateClass(501, 1000)).toBe('neutral');
 });
 
-it('weights synergy without adding win rate or shrinking each pair', () => {
-  const input = structuredClone(data);
-  input.positions.find((row) => row.heroId === 3 && row.position === 'POSITION_5')!.winCount = 900;
-  const rows = scorePositions(heroes, input, [2], [1])[5];
-  expect(rows.find((row) => row.hero.id === 3)?.score).toBe(3);
-  expect(rows.find((row) => row.hero.id === 4)?.score).toBe(4);
+it('weights synergy without shrinking each pair', () => {
+  // Both heroes win exactly 50% in position 5, so the win rate part is 0 and the score is pairs only.
+  const rows = scorePositions(heroes, data, [2], [1])[5];
+  expect(rows.find((row) => row.hero.id === 3)).toMatchObject({ score: 3, strength: 0 });
+  expect(rows.find((row) => row.hero.id === 4)).toMatchObject({ score: 4, strength: 0 });
   expect(rows[0].hero.id).toBe(4);
-  expect(scorePositions(heroes, input, [2], [1], [], 0)[5][0].hero.id).toBe(3);
+  expect(scorePositions(heroes, data, [2], [1], [], 0)[5][0].hero.id).toBe(3);
+});
+
+describe('hero win rate in the score', () => {
+  const withWins = (wins: Record<number, number>, source: DraftData = data) => {
+    const input = structuredClone(source);
+    for (const [id, winCount] of Object.entries(wins))
+      input.positions.find((row) => row.heroId === Number(id) && row.position === 'POSITION_5')!.winCount = winCount;
+    return input;
+  };
+  it('shrinks the position win rate toward 50% with 290 virtual games', () => {
+    expect(POSITION_WIN_RATE_SHRINKAGE).toBe(290);
+    expect(WIN_RATE_WEIGHT).toBe(0.2);
+    // (wins + 0.5 × 290) / (games + 290), in percent: (550 + 145) / 1290 = 53.8759...
+    expect(shrunkWinRate(550, 1000)).toBeCloseTo((100 * (550 + 145)) / 1290, 10);
+    // The same raw 55% is pulled further for a small sample: (110 + 145) / 490 = 52.0408...
+    expect(shrunkWinRate(110, 200)).toBeCloseTo((100 * (110 + 145)) / 490, 10);
+    expect(shrunkWinRate(110, 200)).toBeLessThan(shrunkWinRate(5500, 10000));
+    expect(shrunkWinRate(5500, 10000)).toBeLessThan(55);
+    // A rate of exactly 50% stays 50% whatever the sample, and the sign follows the rate.
+    expect(shrunkWinRate(500, 1000)).toBe(50);
+    expect(shrunkWinRate(450, 1000)).toBeLessThan(50);
+  });
+  it('adds weight × (shrunk rate − 50) as its own part, while base stays the raw rate', () => {
+    const rows = scorePositions(heroes, withWins({ 3: 900 }), [2], [1])[5];
+    const hero3 = rows.find((row) => row.hero.id === 3)!;
+    // 900 of 1000 is 90% raw, shrunk to 50 + 40 × 1000 / 1290 = 81.0078; × 0.2 = 8 × 1000 / 1290 = 6.2016.
+    const strength = (8 * 1000) / 1290;
+    expect(hero3.base).toBe(90);
+    expect(hero3.strength).toBeCloseTo(strength, 10);
+    // Pairs: counter 3 (hero 1 loses 3 points to hero 3), synergy 0 (ally pair of 0).
+    expect(hero3).toMatchObject({ counter: 3, synergy: 0 });
+    expect(hero3.score).toBeCloseTo(3 + strength, 10);
+    // Hero 4 wins exactly 50%: pairs only (counter 0 + synergy 8 × 0.5), and it now trails hero 3.
+    expect(rows.find((row) => row.hero.id === 4)).toMatchObject({ score: 4, strength: 0 });
+    expect(rows.map((row) => row.hero.id)).toEqual([3, 4]);
+    // A losing hero is penalised: 450 of 1000 → 0.2 × (50 − 5 × 1000 / 1290 − 50) = −0.7752.
+    const losing = scorePositions(heroes, withWins({ 4: 450 }), [2], [1])[5].find((row) => row.hero.id === 4)!;
+    expect(losing.strength).toBeCloseTo(-(0.2 * 5 * 1000) / 1290, 10);
+    expect(losing.score).toBeCloseTo(4 - 1000 / 1290, 10);
+  });
+  it('ranks the stronger hero first when the pair evidence is equal', () => {
+    // Both heroes are 2 points ahead of hero 1; the higher id would lose the id tie-break.
+    const equal = structuredClone(data);
+    for (const pair of equal.matchups[0].vs) pair.synergy = -2;
+    equal.matchups[1].with = [];
+    for (const [stronger, weaker] of [
+      [4, 3],
+      [3, 4],
+    ]) {
+      const input = withWins({ [stronger]: 560, [weaker]: 500 }, equal);
+      const rows = scorePositions(heroes, input, [], [1])[5];
+      expect(rows.map((row) => row.hero.id)).toEqual([stronger, weaker]);
+      expect(rows[0].counter).toBe(rows[1].counter);
+      // 56% raw is 6 points above 50, shrunk by 1000 / 1290, weighted 0.2.
+      expect(rows[0].score - rows[1].score).toBeCloseTo((0.2 * 6 * 1000) / 1290, 10);
+    }
+  });
+  it('never makes a hero without pair evidence a candidate, however strong it is', () => {
+    const input = withWins({ 3: 900, 4: 900 });
+    // Hero 3 has no pair against the enemy (and no ally is picked): it drops out entirely.
+    input.matchups[0].vs = input.matchups[0].vs.filter((pair) => pair.heroId2 !== 3);
+    expect(scorePositions(heroes, input, [], [1])[5].map((row) => row.hero.id)).toEqual([4]);
+    // No enemy and no usable ally pair: nothing, as before.
+    expect(scorePositions(heroes, input, [], [])[5]).toEqual([]);
+    expect(scorePositions(heroes, { ...input, matchups: [] }, [2], [1])[5]).toEqual([]);
+  });
+  it('shrinks the win rate in raw-pair test mode too: rawPairs only switches pair shrinkage off', () => {
+    const input = withWins({ 3: 900 });
+    const raw = scorePositions(heroes, { ...input, rawPairs: true }, [], [1])[5].find((row) => row.hero.id === 3)!;
+    const shrunk = scorePositions(heroes, { ...input, rawPairs: false }, [], [1])[5].find((row) => row.hero.id === 3)!;
+    expect(raw.strength).toBeCloseTo((8 * 1000) / 1290, 10);
+    expect(shrunk.strength).toBe(raw.strength);
+    // The pair part differs (n / (n + 1300) of 3 points), the win rate part does not.
+    expect(raw.counter).toBe(3);
+    expect(shrunk.counter).toBeCloseTo((3 * 1000) / 2300, 10);
+  });
+  it('does not change the minimum win rate filter, which reads the raw rate', async () => {
+    const { laneSuggestions } = await import('../src/shared/draft');
+    // 52.5% raw passes a 52% minimum; its shrunk rate, 50 + 2.5 × 1000 / 1290 = 51.94, would not.
+    const rows = scorePositions(heroes, withWins({ 3: 525 }), [], [1]);
+    expect(rows[5].find((row) => row.hero.id === 3)?.base).toBe(52.5);
+    expect(laneSuggestions(rows, [5], 52).map((row) => row.hero.id)).toEqual([3]);
+  });
 });
 it('keeps missing pairs in the team divisor and penalizes a sole shared role', () => {
   expect(scorePositions(heroes, data, [], [1, 2])[5][0].score).toBe(1.5);

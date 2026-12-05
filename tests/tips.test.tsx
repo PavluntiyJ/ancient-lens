@@ -51,11 +51,13 @@ it('breaks a suggestion score into its parts', () => {
     <SuggestionTip
       row={{
         hero: lich,
-        score: 1.13,
+        // Counter 0.8 + synergy 0.5 + hero win rate 0.23 (0.2 × (51.2% shrunk to 51.17% − 50)).
+        score: 1.53,
         bias: 0,
         base: 51.2,
         counter: 0.8,
         synergy: 0.5,
+        strength: 0.23,
         games: 12000,
         coverage: 4,
         expected: 5,
@@ -63,9 +65,12 @@ it('breaks a suggestion score into its parts', () => {
       weight={60}
     />,
   );
-  expect(html).toContain('<b class="tip-positive">+1.13</b>advantage');
+  expect(html).toContain('<b class="tip-positive">+1.53</b>advantage');
   expect(html).toContain('<dt>Against opponents</dt><dd>+0.8</dd>');
   expect(html).toContain('<dt>With allies (60%)</dt><dd>+0.5</dd>');
+  expect(html).toContain('<dt>Hero win rate</dt><dd>+0.23</dd>');
+  expect(html).toContain('<dt>Win rate in position</dt><dd>51.2%</dd>');
+  expect(html).toContain('Hero win rate adds 0.2 per point');
   expect(html).toContain('<dt>Known pairs</dt><dd>4 of 5</dd>');
 });
 

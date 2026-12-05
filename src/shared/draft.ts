@@ -18,21 +18,26 @@ export type DraftData = {
   fetchedAt: string;
   positions: PositionStat[];
   matchups: { heroId: number; vs: HeroPair[]; with: HeroPair[] }[];
-  /** Tests of the plain formula only: use provider pairs without shrinkage. */
+  /** Tests of the plain formula only: use provider pairs without shrinkage. The position
+   * win rate behind `strength` is always shrunk, so this does not change it. */
   rawPairs?: boolean;
 };
 export type PositionSuggestion = {
   hero: Hero;
-  /** Counter + synergy + bias: the number suggestions are sorted by. */
+  /** Counter + synergy + strength + bias: the number suggestions are sorted by. */
   score: number;
   /** The user's hero preference (Settings → Hero bias) already inside `score`: 0 from
    * `scorePositions`, set by `applyHeroBias`. Counter and synergy never include it. */
   bias: number;
   /** Strength of the preference behind a non-zero `bias`. */
   biasStrength?: 'light' | 'medium' | 'strong';
+  /** Raw win rate in the position, in percent: shown, and what the minimum win rate filters. */
   base: number;
   counter: number;
   synergy: number;
+  /** The hero's own strength in the position, `WIN_RATE_WEIGHT` × (shrunk win rate − 50),
+   * already inside `score`. It is not a pair, so it never makes a hero without pairs eligible. */
+  strength: number;
   games: number;
   coverage: number;
   expected: number;
@@ -47,6 +52,22 @@ export const lanes: { name: string; positions: { id: Position; name: string }[] 
 export const MIN_PAIR_GAMES = 30;
 /** Synergy points taken off a candidate that would share the only position of an ally. */
 export const ROLE_CONFLICT_PENALTY = 100;
+/** Position win rates spread with τ² ≈ 8.6 pp² across rows with ≥5,000 games (STRATZ,
+ * 23 Oct 2026), so k = 2500/τ² ≈ 290 virtual 50% games. Meta picks rank by the same
+ * shrunk rate. */
+export const POSITION_WIN_RATE_SHRINKAGE = 290;
+/** Weight of the hero's shrunk position win rate in the score, per percentage point above
+ * 50%. An offline backtest (148,742 finished matches, 1–4 Dec 2026) found win rate the only
+ * large missing signal: AUC 0.579 → 0.617 with 0.25 in the team score. A win rate counts once
+ * in a team score and a pair twice, so one candidate's equivalent is about 0.18; the sensible
+ * range is 0.12–0.25 and 0.2 sits inside it. */
+export const WIN_RATE_WEIGHT = 0.2;
+/** Win rate in percent, shrunk toward 50% with `POSITION_WIN_RATE_SHRINKAGE` virtual games,
+ * that is (wins + 0.5 k) / (games + k). Meta picks and the pick score share it. */
+export function shrunkWinRate(winCount: number, matchCount: number): number {
+  return 50 + (((winCount / matchCount) * 100 - 50) * matchCount) / (matchCount + POSITION_WIN_RATE_SHRINKAGE);
+}
+
 const usable = (row?: HeroPair): row is HeroPair & { synergy: number } =>
   !!row &&
   Number.isSafeInteger(row.matchCount) &&
@@ -208,9 +229,10 @@ export function advantageTone(value: number | undefined) {
   };
 }
 
-// Score: mean matchup + weighted mean synergy; position win rate is not added.
-// Win rate is displayed separately, not added to advantage. The provider tables
-// and position eligibility remain STRATZ-based, so this is not numerical parity.
+// Score: mean matchup + weighted mean synergy + WIN_RATE_WEIGHT × (shrunk position win rate − 50).
+// The raw win rate (`base`) is displayed and filters; only the shrunk rate is scored. A hero
+// without pair evidence against these picks is never suggested, however strong it is. The
+// provider tables and position eligibility remain STRATZ-based, so this is not numerical parity.
 export function scorePositions(
   heroes: Hero[],
   data: DraftData,
@@ -277,12 +299,14 @@ export function scorePositions(
         }, 0) / allyIds.length
       : 0;
     const base = (row.winCount / row.matchCount) * 100;
+    const strength = WIN_RATE_WEIGHT * (shrunkWinRate(row.winCount, row.matchCount) - 50);
     result[position].push({
       hero,
       base,
       counter,
       synergy,
-      score: counter + synergy,
+      strength,
+      score: counter + synergy + strength,
       bias: 0,
       games: row.matchCount,
       coverage: against.length + together.length,

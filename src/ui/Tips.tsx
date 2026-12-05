@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { formatDecimal, matchWon, type Hero, type Match } from '../shared/domain';
-import type { PositionSuggestion } from '../shared/draft';
+import { WIN_RATE_WEIGHT, type PositionSuggestion } from '../shared/draft';
 import type { Ranking } from '../shared/match-rank';
 import type { ChartPoint } from '../shared/mmr-chart';
 import type { LaneRow } from '../shared/lane-summary';
@@ -14,7 +14,7 @@ import { TipCard } from './Tooltip';
 
 // Hover-card contents of the match screen's and profile's data surfaces (see Tooltip.tsx).
 
-const signed = (value: number, digits = 2) =>
+export const signed = (value: number, digits = 2) =>
   `${value > 0 ? '+' : value < 0 ? '−' : ''}${formatDecimal(Math.abs(value), digits)}`;
 const tone = (value: number) => (value > 0 ? 'tip-positive' : value < 0 ? 'tip-negative' : undefined);
 const percent = (wins: number, games: number) => (games ? Math.round((wins / games) * 100) : 0);
@@ -115,7 +115,8 @@ export function FrequentHeroTip({
 }
 
 export function SuggestionTip({ row, weight }: { row: PositionSuggestion; weight: number }) {
-  // The advantage is the statistics alone; the user's preference only moves the ranking.
+  // The advantage is the statistics alone (pairs and the hero's win rate); the user's
+  // preference only moves the ranking.
   const advantage = row.score - row.bias;
   return (
     <TipCard
@@ -125,12 +126,13 @@ export function SuggestionTip({ row, weight }: { row: PositionSuggestion; weight
       rows={[
         ['Against opponents', signed(row.counter)],
         [`With allies (${weight}%)`, signed(row.synergy)],
+        ['Hero win rate', signed(row.strength)],
         ...(row.bias ? [['Your preference (ranking only)', signed(row.bias)] as [string, string]] : []),
         ['Win rate in position', `${formatDecimal(row.base)}%`],
         ['Known pairs', `${row.coverage} of ${row.expected}`],
         ['Matches in position', row.games.toLocaleString('en-US')],
       ]}
-      note="Percentage points over the position average."
+      note={`Percentage points over the position average. Hero win rate adds ${WIN_RATE_WEIGHT} per point of the win rate above 50%, adjusted for sample size.`}
     >
       <div className="tip-value">
         <b className={tone(advantage)}>{signed(advantage)}</b>advantage

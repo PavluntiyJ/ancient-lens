@@ -19,6 +19,11 @@ User-visible changes. Dates are when the change landed; 0.5.0 is the first binar
 
 ### Changed
 
+- **Pick suggestions** now count the hero's own win rate in the position: 0.2 × (its win rate,
+  adjusted for sample size, − 50) is added to the score, and the hover card shows it as **Hero
+  win rate**. An offline check on about 150,000 finished matches found it the one change that
+  clearly improves how well the score tells winners apart. A hero still needs a known pair against
+  the picks to be suggested, and the minimum win rate filter still reads the plain rate.
 - The Python launchers (`launch-fedora.py`, `start-personal-stratz.py`) are gone: **Connect
   STRATZ** in Settings is the one way to connect, also in a source build. A token they saved
   is still found, and the `ancient-lens-stats` unit they installed is ignored once its script

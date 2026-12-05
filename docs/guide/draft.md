@@ -9,6 +9,7 @@ with allies) for its published week, for one rank bracket (see
 ```text
 score = mean advantage against known opponents
       + synergy weight × mean advantage with known allies
+      + 0.2 × (hero win rate in the position − 50)
 ```
 
 The default synergy weight is 50%. Change it in **Settings → Match statistics**
@@ -22,9 +23,17 @@ STRATZ service the slider is disabled, since there are no suggestions to weigh.
   shrinkage pulls small samples toward zero (`n / (n + 1300)` against,
   `n / (n + 2500)` with allies).
 - Missing pairs contribute zero but remain in the team denominator.
-- Position win rate is shown separately in the tooltip; it is not added to the score.
-  The score sorts by advantage alone, so a hero who is weak overall can lead when it
-  does well against these opponents.
+- The last part is the hero's own strength: its win rate in that position, shrunk toward
+  50% with 290 virtual games (so a small sample counts for less), minus 50, times 0.2. A hero
+  at 55% adds about +1.0 and one at 45% about −1.0. It is its own line in the tooltip
+  (**Hero win rate**), next to the raw **Win rate in position**, which is the plain rate and
+  the one the minimum win rate below tests. The number on the tile is the whole score
+  without any hero bias. The weight comes from an offline backtest on about 150,000 finished
+  public matches (patch 7.42; see the backtest pull request): pairs alone predicted the winner
+  with an AUC of 0.58 and adding the win rate raised it to 0.62, the only large gain of
+  the variants tried; weights from 0.12 to 0.25 did about equally well. It does not make a
+  hero eligible: a hero with no known pair against these picks is still not suggested, however
+  strong it is.
 - **Settings → Match statistics → Minimum hero win rate for suggestions** (off by
   default, 40–55%, initially 50%) hides candidates whose win rate in that position
   is not above the threshold, before paging. A flexible hero can remain with
@@ -89,7 +98,7 @@ Statistics come from one STRATZ rank bracket per match. By default it follows th
 match: the median medal once at least three players' medals are known, otherwise your
 own medal (or rating), otherwise all ranks; **Settings → Match statistics** can fix a
 bracket instead. STRATZ groups Immortal with Divine. Patch is not filtered: the data is
-STRATZ's published week. Predictive quality has not been measured.
+STRATZ's published week. The pick score was checked offline on public matches (see above), not on STRATZ's own tables; its predictive quality is modest, not a win probability.
 
 ## Manual draft
 

@@ -12,7 +12,13 @@ it('explains every candidate score in a fixed 5v5, including missing pairs and r
   const unique = laneSuggestions(rows, [1, 2, 3, 4, 5]);
   expect(unique.map((row) => row.hero.id)).toEqual([11, 13, 12]);
   for (const { id, ...calculated } of expected) {
-    expect(unique.find((row) => row.hero.id === id)).toMatchObject({ ...calculated, base: 50, games: 1000 });
+    // Every fixture position wins exactly 50%, so the win rate part is 0 and scores are pairs only.
+    expect(unique.find((row) => row.hero.id === id)).toMatchObject({
+      ...calculated,
+      base: 50,
+      games: 1000,
+      strength: 0,
+    });
   }
   const noSynergy = scorePositions(heroes, fixture, allies, enemies, [14], 0);
   expect(noSynergy[5].find((row) => row.hero.id === 12)).toMatchObject({
@@ -22,6 +28,19 @@ it('explains every candidate score in a fixed 5v5, including missing pairs and r
     expected: 5,
     coverage: 5,
   });
+});
+
+it('adds the shrunk win rate of the position to a fixture score as a separate part', () => {
+  const data = structuredClone(fixture);
+  data.positions.find((row) => row.heroId === 12 && row.position === 'POSITION_5')!.winCount = 600;
+  const row = scorePositions(heroes, data, allies, enemies, [14], 0)[5].find((item) => item.hero.id === 12)!;
+  // Hero 12 vs the five enemies: counter 1 (no synergy weight). 600 of 1000 is 60% raw;
+  // shrunk 50 + 10 × 1000 / 1290; weighted 0.2: 2 × 1000 / 1290 = 1.5504.
+  expect(row).toMatchObject({ counter: 1, synergy: 0, base: 60 });
+  expect(row.strength).toBeCloseTo(2000 / 1290, 10);
+  expect(row.score).toBeCloseTo(1 + 2000 / 1290, 10);
+  // Hero 13 has the same pairs-only score 1 as before and now trails hero 12 for position 5.
+  expect(scorePositions(heroes, data, allies, enemies, [14], 0)[5].map((item) => item.hero.id)).toEqual([12, 13]);
 });
 
 it('explains all 25 bidirectional matrix cells and preserves the Radiant sign', () => {
