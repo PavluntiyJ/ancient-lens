@@ -107,7 +107,10 @@ await scenario(
     await clickButton('Settings');
     await clickButton('Change Left panel: previous recommendation lane');
     await pressKey('ArrowDown', { altKey: true });
-    await waitFor(() => shows('Already used for “Left panel: next recommendation lane”.'), 'Duplicate in-page key accepted');
+    await waitFor(
+      () => shows('Already used for “Left panel: next recommendation lane”.'),
+      'Duplicate in-page key accepted',
+    );
     if (platform === 'windows') {
       // The two show/hide keys are registered with Windows; app:info proves the native
       // registration changed, not merely the displayed keycap. On Linux the desktop portal
