@@ -121,11 +121,14 @@ pub(super) fn captains_turn(state: u32) -> Option<(CaptainsMode, Turn)> {
 pub(super) const CAPTAIN_PICKS: usize = 10;
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct TeamPick {
-    /// The captain pick's number in the draft, from 1.
-    pub order: u8,
+    /// Slot in `m_SelectedHeroes`, from 0. Not the draft order: a live lobby (December 2026)
+    /// kept each side's picks together, so the slot is logged but never interpreted.
+    pub index: u8,
     pub hero: u32,
-    /// 2 or 3 once the pick's turn was seen; 0 when the reader started after it.
+    /// 2 or 3 once the pick was seen landing on a side's turn; 0 when it was not.
     pub team: u8,
+    /// The order the picks were seen in, from 1; 0 until `CaptainTeams` has seen it.
+    pub order: u8,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Captains {
@@ -133,55 +136,50 @@ pub(super) struct Captains {
     pub turn: Turn,
     /// The team on turn, 2 or 3; 0 between turns.
     pub active_team: u8,
-    /// Captains' bans by order, from 1; a ban missed on time stays empty.
+    /// Captains' bans with their array slot; a ban missed on time adds nothing.
     pub bans: Vec<(u8, u32)>,
     pub picks: Vec<TeamPick>,
 }
 impl Captains {
-    /// Whether the filled bans and picks fit the turn: nothing after the current step, and
-    /// every pick before it made (a pick never times out empty, a ban may).
+    /// Whether the filled bans and picks fit the turn: no more bans than steps before the
+    /// current one (a ban may time out empty), and exactly the picks before it (a pick that
+    /// times out is random, never empty).
     pub fn consistent(&self) -> bool {
         let max_bans = match self.mode {
             CaptainsMode::Mode => 14,
             CaptainsMode::Draft => 6,
         };
-        let picks = self.picks.len();
-        let bans_before = |n: u8| self.bans.iter().all(|(order, _)| *order < n);
-        let picks_in_order = self
-            .picks
-            .iter()
-            .enumerate()
-            .all(|(index, pick)| pick.order as usize == index + 1);
+        let (bans, picks) = (self.bans.len(), self.picks.len());
         let heroes: BTreeSet<u32> = self
             .bans
             .iter()
             .map(|(_, hero)| *hero)
             .chain(self.picks.iter().map(|pick| pick.hero))
             .collect();
-        picks_in_order
-            && heroes.len() == self.bans.len() + picks
+        heroes.len() == bans + picks
             && heroes.iter().all(|hero| (1..=1000).contains(hero))
-            && self
-                .bans
-                .iter()
-                .all(|(order, _)| (1..=max_bans).contains(order))
+            && bans <= max_bans
             && [0, 2, 3].contains(&self.active_team)
             && match self.turn {
-                Turn::Waiting => self.bans.is_empty() && picks == 0,
-                Turn::Ban(n) => n <= max_bans && bans_before(n),
+                Turn::Waiting => bans == 0 && picks == 0,
+                Turn::Ban(n) => n as usize <= max_bans && bans < n as usize,
                 Turn::Pick(n) => picks + 1 == n as usize,
                 Turn::Assign => picks == CAPTAIN_PICKS,
             }
     }
 }
 
-/// The team behind each captain pick, learned while the pick was on turn: the arrays
-/// hold heroes in draft order but not who picked them, and the order differs between
-/// patches. Picks made before the reader started keep team 0 rather than a guess.
+/// The side behind each captain pick. The arrays do not say who picked a hero, so a hero
+/// that appears belongs to the side that was on a pick turn in the read before. A hero seen
+/// on the first read, or several new at once (reads missed), stays side 0 rather than a guess.
 #[derive(Default)]
 pub(super) struct CaptainTeams {
     match_id: u64,
-    teams: [u8; CAPTAIN_PICKS],
+    /// Heroes in the order they appeared, with their side.
+    seen: Vec<(u32, u8)>,
+    /// The side on a pick turn in the previous read, else 0.
+    picking: u8,
+    started: bool,
 }
 impl CaptainTeams {
     pub fn apply(&mut self, snapshot: &mut Snapshot) {
@@ -194,13 +192,30 @@ impl CaptainTeams {
         let Some(captains) = snapshot.captains.as_mut() else {
             return;
         };
-        // The latest read while the pick is on turn wins: the turn only ends with the pick.
-        if let (Turn::Pick(n), team @ (2 | 3)) = (captains.turn, captains.active_team) {
-            self.teams[n as usize - 1] = team;
-        }
+        let new: Vec<u32> = captains
+            .picks
+            .iter()
+            .map(|pick| pick.hero)
+            .filter(|hero| !self.seen.iter().any(|(seen, _)| seen == hero))
+            .collect();
+        let team = if self.started && new.len() == 1 {
+            self.picking
+        } else {
+            0
+        };
+        self.seen.extend(new.into_iter().map(|hero| (hero, team)));
+        self.started = true;
+        self.picking = match (captains.turn, captains.active_team) {
+            (Turn::Pick(_), team @ (2 | 3)) => team,
+            _ => 0,
+        };
         for pick in &mut captains.picks {
-            pick.team = self.teams[pick.order as usize - 1];
+            if let Some(at) = self.seen.iter().position(|(hero, _)| *hero == pick.hero) {
+                pick.team = self.seen[at].1;
+                pick.order = at as u8 + 1;
+            }
         }
+        captains.picks.sort_by_key(|pick| pick.order);
     }
 }
 pub(super) const MAX_BANS: usize = 24;
@@ -478,9 +493,13 @@ pub(super) fn carry(mut current: Value, previous: &Value, now_ms: i64) -> Value 
         if empty && kept["bans"].as_array().is_some_and(|bans| !bans.is_empty()) {
             current["draft"]["bans"] = kept["bans"].clone();
         }
-        // So are captains' picks: the pick state can leave the captains' range after
-        // hero selection, while players still own only some of the team's heroes.
-        if current["draft"].get("captains").is_none() && kept["captains"].is_object() {
+        // So are captains' picks once hero selection is over: the pick state can leave the
+        // captains' range while players still own only some of the team's heroes. During
+        // hero selection a read without them means they did not fit; an old turn is wrong.
+        if current["draft"].get("captains").is_none()
+            && kept["captains"].is_object()
+            && current["gameState"] != "DOTA_GAMERULES_STATE_HERO_SELECTION"
+        {
             current["draft"]["captains"] = kept["captains"].clone();
         }
         return current;
@@ -874,22 +893,27 @@ mod tests {
         ]
     };
     /// The draft as memory holds it while step `at` (from 0) is on turn; 24 is the
-    /// assignment after the last pick. Bans are heroes 101.., picks 1...
+    /// assignment after the last pick. Bans are heroes 101.., the n-th pick is hero n. As in
+    /// a live lobby, each side's picks sit together in the array (Radiant 0.., Dire 5..),
+    /// so the array order is not the draft order.
     fn captains_step(at: usize) -> Snapshot {
         let (mut bans, mut team_picks) = (Vec::new(), Vec::new());
-        for (is_pick, _) in &CM_ORDER[..at] {
+        let mut per_team = [0u8; 2];
+        for (is_pick, team) in &CM_ORDER[..at] {
             if *is_pick {
-                let order = team_picks.len() as u8 + 1;
+                let side = (*team - 2) as usize;
                 team_picks.push(TeamPick {
-                    order,
-                    hero: order as u32,
+                    index: side as u8 * 5 + per_team[side],
+                    hero: team_picks.len() as u32 + 1,
                     team: 0,
+                    order: 0,
                 });
+                per_team[side] += 1;
             } else {
-                let order = bans.len() as u8 + 1;
-                bans.push((order, 100 + order as u32));
+                bans.push((bans.len() as u8, 101 + bans.len() as u32));
             }
         }
+        team_picks.sort_by_key(|pick| pick.index);
         let (turn, active_team) = match CM_ORDER.get(at) {
             Some((true, team)) => (Turn::Pick(team_picks.len() as u8 + 1), *team),
             Some((false, team)) => (Turn::Ban(bans.len() as u8 + 1), *team),
@@ -930,8 +954,14 @@ mod tests {
                 teams.apply(&mut read);
                 assert_eq!(read.mismatch(&ctx), None, "step {at}");
                 let captains = read.captains.unwrap();
+                // Picks come out in draft order whatever their slots.
+                assert!(captains
+                    .picks
+                    .iter()
+                    .enumerate()
+                    .all(|(i, pick)| pick.hero == i as u32 + 1 && pick.order == i as u8 + 1));
                 for pick in &captains.picks {
-                    assert_eq!(pick.team, expected[pick.order as usize - 1], "step {at}");
+                    assert_eq!(pick.team, expected[pick.hero as usize - 1], "step {at}");
                 }
             }
         }
@@ -985,6 +1015,86 @@ mod tests {
         assert_eq!(next.captains.unwrap().picks[0].team, 0);
     }
 
+    /// The first live Captains Mode lobby (December 2026, Radiant first, Dire's bans timed
+    /// out): pick states, the side on turn and `m_SelectedHeroes` slots as the log showed them.
+    #[test]
+    fn live_lobby_layout_keeps_each_side_together_and_is_attributed_by_turn() {
+        let read = |state: u32, team: u8, picks: &[(u8, u32)]| {
+            let (mode, turn) = captains_turn(state).unwrap();
+            Snapshot {
+                match_id: 123,
+                phase: 2,
+                picks: vec![],
+                bans: vec![16, 51, 38],
+                hovers: vec![],
+                lanes: vec![],
+                slots: vec![],
+                captains: Some(Captains {
+                    mode,
+                    turn,
+                    active_team: team,
+                    bans: vec![(0, 16), (1, 51), (2, 38)],
+                    picks: picks
+                        .iter()
+                        .map(|(index, hero)| TeamPick {
+                            index: *index,
+                            hero: *hero,
+                            team: 0,
+                            order: 0,
+                        })
+                        .collect(),
+                }),
+            }
+        };
+        let mut teams = CaptainTeams::default();
+        type Step = (u32, u8, &'static [(u8, u32)]);
+        let steps: [Step; 6] = [
+            (21, 2, &[]),
+            (22, 3, &[(0, 18)]),
+            (14, 2, &[(0, 18), (5, 137)]),
+            (23, 2, &[(0, 18), (5, 137)]),
+            (24, 3, &[(0, 18), (1, 13), (5, 137)]),
+            (25, 3, &[(0, 18), (1, 13), (5, 137), (6, 2)]),
+        ];
+        let mut last = None;
+        for (state, team, picks) in steps {
+            let mut snapshot = read(state, team, picks);
+            assert!(
+                snapshot.captains.as_ref().unwrap().consistent(),
+                "state {state}"
+            );
+            teams.apply(&mut snapshot);
+            last = snapshot.captains;
+        }
+        let picks: Vec<_> = last
+            .unwrap()
+            .picks
+            .iter()
+            .map(|p| (p.hero, p.team))
+            .collect();
+        assert_eq!(picks, vec![(18, 2), (137, 3), (13, 2), (2, 3)]);
+    }
+
+    #[test]
+    fn picks_landing_between_two_reads_stay_unattributed() {
+        let mut teams = CaptainTeams::default();
+        for at in 0..=8 {
+            teams.apply(&mut captains_step(at));
+        }
+        // Reads missed from the second pick's turn to the fifth: three picks at once.
+        let mut read = captains_step(14);
+        teams.apply(&mut read);
+        let mut picks: Vec<_> = read
+            .captains
+            .unwrap()
+            .picks
+            .iter()
+            .map(|p| (p.hero, p.team))
+            .collect();
+        picks.sort();
+        assert_eq!(picks, vec![(1, 2), (2, 0), (3, 0), (4, 0)]);
+    }
+
     #[test]
     fn captain_picks_conflicting_with_players_or_bans_are_rejected() {
         let ctx = Context::fresh(&gsi(), 1001).unwrap();
@@ -1020,10 +1130,22 @@ mod tests {
         let mut read = captains_step(24);
         teams.apply(&mut read);
         let previous = finish_poll(gsi(), Some(&ctx), Ok(read), 1001);
-        // The next read no longer sees a captains state: the picks are kept.
+        // During hero selection a read without captains means they did not fit: an old turn
+        // must not come back (live lobby: the title bar stuck on an early pick).
+        let mut unfit = captains_step(24);
+        unfit.captains = None;
+        let current = finish_poll(gsi(), Some(&ctx), Ok(unfit), 1002);
+        assert!(carry(current, &previous, 1002)["draft"]
+            .get("captains")
+            .is_none());
+        // After hero selection the pick state leaves the captains' range: the picks are kept.
+        let mut strategy = gsi();
+        strategy["gameState"] = json!("DOTA_GAMERULES_STATE_STRATEGY_TIME");
+        let later_ctx = Context::fresh(&strategy, 1002).unwrap();
         let mut later = captains_step(24);
+        later.phase = 3;
         later.captains = None;
-        let current = finish_poll(gsi(), Some(&ctx), Ok(later), 1002);
+        let current = finish_poll(strategy, Some(&later_ctx), Ok(later), 1002);
         let carried = carry(current, &previous, 1002);
         assert_eq!(carried["draft"]["captains"], previous["draft"]["captains"]);
     }

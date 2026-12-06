@@ -417,8 +417,8 @@ fn captains(memory: &impl Memory, layout: &Layout, rules: u64) -> Result<Option<
             .0
             .iter()
             .enumerate()
-            .map(|(index, v)| (index as u8 + 1, u32::from_le_bytes(*v)))
-            // 0 is an empty or missed step; -1 an unset HeroID_t.
+            .map(|(index, v)| (index as u8, u32::from_le_bytes(*v)))
+            // 0 is an empty slot; -1 an unset HeroID_t.
             .filter(|(_, hero)| *hero != 0 && *hero != u32::MAX)
             .collect())
     };
@@ -429,21 +429,29 @@ fn captains(memory: &impl Memory, layout: &Layout, rules: u64) -> Result<Option<
         bans: heroes(fields.banned)?,
         picks: heroes(fields.selected)?
             .into_iter()
-            .map(|(order, hero)| picks::TeamPick {
-                order,
+            .map(|(index, hero)| picks::TeamPick {
+                index,
                 hero,
                 team: 0,
+                order: 0,
             })
             .collect(),
     };
+    // Slots as the game holds them (hero IDs and numbers only), so a live log shows the layout.
+    let raw = format!(
+        "captains state {state} team {active_team} bans {:?} picks {:?}",
+        captains.bans,
+        captains
+            .picks
+            .iter()
+            .map(|p| (p.index, p.hero))
+            .collect::<Vec<_>>()
+    );
     if !captains.consistent() {
-        picks::note(format!(
-            "captains state {state} does not fit bans {:?} picks {:?}",
-            captains.bans,
-            captains.picks.iter().map(|p| p.hero).collect::<Vec<_>>()
-        ));
+        picks::note(format!("{raw} does not fit"));
         return Ok(None);
     }
+    picks::note(raw);
     Ok(Some(captains))
 }
 fn read_roster(
@@ -1552,9 +1560,9 @@ mod tests {
             captains
                 .picks
                 .iter()
-                .map(|p| (p.order, p.hero, p.team))
+                .map(|p| (p.index, p.hero, p.team))
                 .collect::<Vec<_>>(),
-            vec![(1, 1, 0), (2, 2, 0)],
+            vec![(0, 1, 0), (1, 2, 0)],
             "the reader alone does not know who picked"
         );
         // Captains Draft numbers its own steps: CD_BAN2 with one ban.
@@ -1568,7 +1576,7 @@ mod tests {
         // A ban missed on time leaves its step empty; later bans still count.
         let out = read_captains(&captains_fixture(10, 2, &[14, 0, 93], &[]));
         assert_eq!(out.bans, vec![14, 93]);
-        assert_eq!(out.captains.unwrap().bans, vec![(1, 14), (3, 93)]);
+        assert_eq!(out.captains.unwrap().bans, vec![(0, 14), (2, 93)]);
     }
 
     #[test]
