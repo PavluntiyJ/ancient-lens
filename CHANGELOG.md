@@ -4,6 +4,11 @@ User-visible changes. Dates are when the change landed; 0.5.0 is the first binar
 
 ## Unreleased
 
+## 0.11.0 — December 6, 2026
+
+Captains Mode and Captains Draft in the draft assistant: the captains' bans and picks from the
+first ban, the turn in the title bar, ban candidates, and captain picks in the hero matchups.
+
 ### Added
 
 - **Captains Mode and Captains Draft** in the draft assistant, with the optional game reader on:
