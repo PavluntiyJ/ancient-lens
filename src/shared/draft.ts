@@ -233,6 +233,8 @@ export function advantageTone(value: number | undefined) {
 // The raw win rate (`base`) is displayed and filters; only the shrunk rate is scored. A hero
 // without pair evidence against these picks is never suggested, however strong it is. The
 // provider tables and position eligibility remain STRATZ-based, so this is not numerical parity.
+// `open` is for a captains draft, where the captain decides before there is anything to pair
+// with: while no pick counts, heroes are ranked by the shrunk position win rate alone.
 export function scorePositions(
   heroes: Hero[],
   data: DraftData,
@@ -241,12 +243,14 @@ export function scorePositions(
   bans: number[] = [],
   synergyWeight = 50,
   confirmed: number[] = [...allies, ...enemies],
+  open = false,
 ): Record<Position, PositionSuggestion[]> {
   const result: Record<Position, PositionSuggestion[]> = { 1: [], 2: [], 3: [], 4: [], 5: [] };
   allies = [...new Set(allies)];
   enemies = [...new Set(enemies)];
   const weight = Number.isFinite(synergyWeight) ? Math.max(0, Math.min(100, synergyWeight)) / 100 : 0.5;
-  if (!enemies.length && (!allies.length || !weight)) return result;
+  const opening = !enemies.length && (!allies.length || !weight);
+  if (opening && !open) return result;
   const excluded = new Set([...confirmed, ...bans]);
   const totals = new Map<number, number>();
   for (const row of data.positions)
@@ -285,7 +289,7 @@ export function scorePositions(
       });
     const against = evidence('vs', enemyIds);
     const together = weight ? evidence('with', allyIds) : [];
-    if (!against.length && !together.length) continue;
+    if (!opening && !against.length && !together.length) continue;
     // Pairs are fetched from the picked hero's perspective; invert enemy advantage.
     // Unknown pairs contribute zero while the divisor stays the full team size.
     const counter = enemyIds.length ? -against.reduce((sum, pair) => sum + pair.value, 0) / enemyIds.length : 0;

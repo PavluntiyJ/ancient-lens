@@ -19,6 +19,7 @@ export function useDraftAdvice({
   synergyWeight,
   heroBias,
   ownTeam,
+  open = false,
 }: {
   draftData?: DraftData;
   heroes: Hero[];
@@ -29,6 +30,8 @@ export function useDraftAdvice({
   /** The user's own side, once known. Without it (a spectator, or a roster that does not
    * name the user yet) the preferences cannot tell whose picks they are about. */
   ownTeam?: 'radiant' | 'dire';
+  /** A captains draft: suggest from win rates before the first pick (see `scorePositions`). */
+  open?: boolean;
 }) {
   const idsOf = useCallback(
     (team: 'radiant' | 'dire') => {
@@ -39,7 +42,7 @@ export function useDraftAdvice({
   );
   // Both sides are scored locally from the same draft data; switching panels never refetches.
   const recommendations = useMemo(() => {
-    if (!draftData || !pickedIds) return undefined;
+    if (!draftData || (!pickedIds && !open)) return undefined;
     const confirmed = list(confirmedIds);
     const bans = list(banIds);
     const score = (team: 'radiant' | 'dire') => {
@@ -51,12 +54,13 @@ export function useDraftAdvice({
         bans,
         synergyWeight,
         confirmed,
+        open,
       );
       // The preferences are about what the user plays: only their own side's picks move.
       return heroBias && (!ownTeam || ownTeam === team) ? applyHeroBias(rows, heroBias) : rows;
     };
     return { radiant: score('radiant'), dire: score('dire') };
-  }, [draftData, heroes, idsOf, pickedIds, confirmedIds, banIds, synergyWeight, heroBias, ownTeam]);
+  }, [draftData, heroes, idsOf, pickedIds, confirmedIds, banIds, synergyWeight, heroBias, ownTeam, open]);
   // Counters against a side's heroes, for the other side to pick.
   const counters = useMemo(() => {
     const confirmed = list(confirmedIds);

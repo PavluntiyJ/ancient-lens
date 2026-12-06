@@ -1,5 +1,6 @@
 import { RefreshCw } from 'lucide-react';
 import type { LiveState, StatsDays } from '../../shared/domain';
+import type { VisibleCaptains } from '../../shared/live-draft';
 
 const phaseNames: Record<string, string> = {
   DOTA_GAMERULES_STATE_HERO_SELECTION: 'Hero selection',
@@ -9,6 +10,18 @@ const phaseNames: Record<string, string> = {
   DOTA_GAMERULES_STATE_POST_GAME: 'Match finished',
   DOTA_GAMERULES_STATE_WAIT_FOR_PLAYERS_TO_LOAD: 'Loading players',
 };
+
+/** "Ban 3/14 · Your turn", "Pick 4/10 · Dire", "Heroes to players": a captains draft's turn. */
+export function captainsTurnLabel(captains: VisibleCaptains, selfTeam?: string): string | undefined {
+  const { kind, number } = captains.turn;
+  if (kind === 'assign') return 'Heroes to players';
+  if ((kind !== 'ban' && kind !== 'pick') || !number) return undefined;
+  const total = kind === 'pick' ? 10 : captains.mode === 'captains-mode' ? 14 : 6;
+  const step = `${kind === 'ban' ? 'Ban' : 'Pick'} ${number}/${total}`;
+  const team = captains.activeTeam;
+  if (!team) return step;
+  return `${step} · ${team === selfTeam ? 'Your turn' : team === 'radiant' ? 'Radiant' : 'Dire'}`;
+}
 
 /**
  * The match status (phase or last match, match ID), profile progress, the statistics period
@@ -21,6 +34,8 @@ export function MatchToolbar({
   connected,
   mode,
   phase,
+  captains,
+  selfTeam,
   match,
   anonymousDraft,
   loaded,
@@ -41,6 +56,10 @@ export function MatchToolbar({
   connected: boolean;
   mode: LiveState['mode'];
   phase?: string;
+  /** A live captains draft: the turn follows the phase. */
+  captains?: VisibleCaptains;
+  /** The user's side, to name the own turn. */
+  selfTeam?: string;
   match: string;
   anonymousDraft: boolean;
   /** Profiles loaded, of `total` accounts. */
@@ -69,6 +88,14 @@ export function MatchToolbar({
               : 'Last match'
             : (phaseNames[phase ?? ''] ?? (connected ? 'Game data' : 'Waiting for a match'))}
         </strong>
+        {!lingering && captains && captainsTurnLabel(captains, selfTeam) && (
+          <span
+            className={`captains-turn${captains.activeTeam ? ` ${captains.activeTeam}` : ''}${captains.activeTeam && captains.activeTeam === selfTeam ? ' own' : ''}`}
+            aria-live="polite"
+          >
+            {captainsTurnLabel(captains, selfTeam)}
+          </span>
+        )}
         {connected && <span className="match-id">{match && match !== '0' ? `#${match}` : 'DOTA 2'}</span>}
         {lingering && (
           <button className="link-button" onClick={onRelease}>

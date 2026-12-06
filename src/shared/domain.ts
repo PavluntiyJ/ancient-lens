@@ -242,8 +242,17 @@ export type LiveDraft = {
   picks: { slot: number; team: 'radiant' | 'dire'; heroId: number }[];
   hovers?: { slot: number; team: 'radiant' | 'dire'; heroId: number }[];
   lanes?: { slot: number; team: 'radiant' | 'dire'; flags: number }[];
-  /** All Pick/Turbo bans from native memory; no team is known. */
+  /** Bans from native memory (All Pick/Turbo votes and captains' bans); no team is known. */
   bans?: number[];
+  /** Captains Mode/Draft only: the turn and the captains' picks, which have no player slot. */
+  captains?: LiveCaptains;
+};
+export type LiveCaptains = {
+  mode: 'captains-mode' | 'captains-draft';
+  turn: { kind: 'waiting' | 'ban' | 'pick' | 'assign'; number: number | null };
+  activeTeam: 'radiant' | 'dire' | null;
+  /** In draft order; `team` is null when the reader did not see the pick's turn. */
+  picks: { order: number; heroId: number; team: 'radiant' | 'dire' | null }[];
 };
 /** Every status the native reader publishes (roster.rs, roster/picks.rs, roster/source2.rs errors). */
 export const readerStatuses = [

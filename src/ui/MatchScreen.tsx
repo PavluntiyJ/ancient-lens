@@ -22,7 +22,13 @@ import { usePlayerEntries } from './match/usePlayerEntries';
 import { useSynergyWeight, useMinWinRate, useHeroBias, useStatsFilter, useEncounterSound } from './preferences';
 import { Announcer, notedPlayers } from '../shared/encounters';
 import { playChime } from './sound';
-import { visibleDraftSlots, visibleDraftBans, visibleDraftHovers, visibleDraftPicks } from '../shared/live-draft';
+import {
+  visibleCaptains,
+  visibleDraftSlots,
+  visibleDraftBans,
+  visibleDraftHovers,
+  visibleDraftPicks,
+} from '../shared/live-draft';
 import { PlayerCard } from './PlayerCard';
 import type { NoteContext } from './NoteEditor';
 import { findParties } from '../shared/parties';
@@ -177,11 +183,12 @@ export function MatchScreen({
   const liveBans = visibleDraftBans(live, connected, draftNow);
   const liveHovers = visibleDraftHovers(live, connected, draftNow);
   const draftSlots = visibleDraftSlots(live, connected, draftNow);
+  const captains = visibleCaptains(live, connected, draftNow);
   // The suggestion lane follows the own assigned role once per match.
   const ownLanes = [...draftSlots.radiant, ...draftSlots.dire].find((row) => row.isSelf)?.lanes ?? [];
   const ownPosition = ownLanes.length === 1 ? ownLanes[0] : undefined;
   const { lanes: panelLanes, setLane } = useLaneChoice(match, active, ownPosition);
-  const picks = draftPickIds(livePicks, liveHovers, liveBans, heroes);
+  const picks = draftPickIds(livePicks, liveHovers, liveBans, heroes, captains?.unassigned);
   const { pickedIds } = picks;
   // Hero statistics for the match's rank bracket.
   const bracket = useBracketChoice({
@@ -213,6 +220,7 @@ export function MatchScreen({
     synergyWeight,
     heroBias,
     ownTeam: selfTeam,
+    open: !!captains,
   });
   const connect = stratzConnectable ? connectStratz : undefined;
   const adviceMessage = !connected
@@ -257,7 +265,9 @@ export function MatchScreen({
       meta,
       lanes: summary,
       adviceMessage,
-      pickCount: livePicks.length,
+      // Captain picks whose side is unknown are picks all the same.
+      pickCount: livePicks.length + (captains?.unassigned.length ?? 0),
+      captains,
       liveHovers,
       lane,
       synergyWeight,
@@ -275,6 +285,8 @@ export function MatchScreen({
           connected={connected}
           mode={live.mode}
           phase={phase}
+          captains={captains}
+          selfTeam={selfTeam}
           match={match}
           anonymousDraft={anonymousDraft}
           loaded={loaded}

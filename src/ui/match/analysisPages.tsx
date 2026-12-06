@@ -3,7 +3,7 @@ import type { Hero } from '../../shared/domain';
 import { draftDataNote, type DraftData, type scorePositions } from '../../shared/draft';
 import type { counterPicks } from '../../shared/counter-picks';
 import type { laneSummary } from '../../shared/lane-summary';
-import type { visibleDraftHovers, visibleDraftSlots } from '../../shared/live-draft';
+import type { VisibleCaptains, visibleDraftHovers, visibleDraftSlots } from '../../shared/live-draft';
 import type { metaPicks } from '../../shared/meta-picks';
 import { CounterPicks } from '../CounterPicks';
 import { DraftSuggestions, HeroMatchups, LaneSummaryPanel, type AnalysisPage } from '../DraftPanels';
@@ -36,6 +36,7 @@ export function analysisPages({
   lanes,
   adviceMessage,
   pickCount,
+  captains,
   liveHovers,
   lane,
   synergyWeight,
@@ -63,6 +64,8 @@ export function analysisPages({
   adviceMessage: ReactNode;
   /** Confirmed picks in the draft. */
   pickCount: number;
+  /** A live captains draft: during a ban the other side's best picks are what to ban. */
+  captains?: VisibleCaptains;
   liveHovers: ReturnType<typeof visibleDraftHovers>;
   /** The recommendation lane, an index into `draftLanes`. */
   lane: number;
@@ -77,8 +80,14 @@ export function analysisPages({
     name: team === selfTeam ? 'Picks for your team' : `Picks for ${teamName(team)}`,
     shortName: team === selfTeam ? 'Your picks' : team === 'radiant' ? 'Rad picks' : 'Dire picks',
     tone: team,
+    // While a captain bans, the strongest picks of the side not on turn are the bans to make.
     title:
-      team === selfTeam ? (
+      captains?.turn.kind === 'ban' && captains.activeTeam && captains.activeTeam !== team ? (
+        <>
+          Ban candidates · best for{' '}
+          {team === selfTeam ? <span className={`team-name ${team}`}>your team</span> : teamLabel(team)}
+        </>
+      ) : team === selfTeam ? (
         <>
           Picks for <span className={`team-name ${team}`}>your team</span>
         </>

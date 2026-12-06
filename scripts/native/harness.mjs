@@ -236,7 +236,7 @@ export async function scenario(name, body) {
       hovers = [],
       lanes = [],
       draftStatus = 'ready',
-      { warmUp = false, ...extra } = {},
+      { warmUp = false, captains, ...extra } = {},
     ) {
       if (!draftMatches.has(matchId)) {
         draftMatches.add(matchId);
@@ -257,7 +257,19 @@ export async function scenario(name, body) {
         players: [{ key: 'self', team: 'dire' }],
         selfTeamSlot: 3,
         draftStatus,
-        draft: { matchId, gameState, source: 'native', observedAt: now, picks, bans, hovers, lanes, slots },
+        draft: {
+          matchId,
+          gameState,
+          source: 'native',
+          observedAt: now,
+          picks,
+          bans,
+          hovers,
+          lanes,
+          slots,
+          // Captains Mode/Draft: the turn and captain picks (see `LiveCaptains`).
+          ...(captains ? { captains } : {}),
+        },
         ...extra,
       };
       const count = await execute(
