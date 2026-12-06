@@ -3,7 +3,7 @@ import type { Hero } from '../../shared/domain';
 import { draftDataNote, type DraftData, type scorePositions } from '../../shared/draft';
 import type { counterPicks } from '../../shared/counter-picks';
 import type { laneSummary } from '../../shared/lane-summary';
-import type { VisibleCaptains, visibleDraftHovers, visibleDraftSlots } from '../../shared/live-draft';
+import type { DraftSlots, VisibleCaptains, visibleDraftHovers } from '../../shared/live-draft';
 import type { metaPicks } from '../../shared/meta-picks';
 import { CounterPicks } from '../CounterPicks';
 import { DraftSuggestions, HeroMatchups, LaneSummaryPanel, type AnalysisPage } from '../DraftPanels';
@@ -48,7 +48,8 @@ export function analysisPages({
   ownSide: Team;
   otherSide: Team;
   heroes: Hero[];
-  draftSlots: ReturnType<typeof visibleDraftSlots>;
+  /** Slots for the matchup matrix: `matchupSlots`, with captain picks in rows no player owns. */
+  draftSlots: DraftSlots;
   draftData?: DraftData;
   draftBusy: boolean;
   draftError: string;

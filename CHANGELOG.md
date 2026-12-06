@@ -10,8 +10,8 @@ User-visible changes. Dates are when the change landed; 0.5.0 is the first binar
   the captains' bans and picks count from the first ban, before any player owns a hero. The
   title bar shows the turn (for example "Ban 3/14 · Your turn" or "Pick 4/10 · Dire"). Before
   the first pick the pick pages rank heroes by position win rate, and during a ban the other
-  side's best picks are titled as ban candidates. Hero matchups still fill in as players take
-  their heroes.
+  side's best picks are titled as ban candidates. Hero matchups show each side's captain picks
+  as they are made.
 
 ## 0.10.0 — December 5, 2026
 

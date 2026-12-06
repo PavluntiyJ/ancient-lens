@@ -23,6 +23,7 @@ import { useSynergyWeight, useMinWinRate, useHeroBias, useStatsFilter, useEncoun
 import { Announcer, notedPlayers } from '../shared/encounters';
 import { playChime } from './sound';
 import {
+  matchupSlots,
   visibleCaptains,
   visibleDraftSlots,
   visibleDraftBans,
@@ -253,7 +254,7 @@ export function MatchScreen({
       ownSide,
       otherSide,
       heroes,
-      draftSlots,
+      draftSlots: matchupSlots(draftSlots, livePicks),
       draftData,
       draftBusy,
       draftError,

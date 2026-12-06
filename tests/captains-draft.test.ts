@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { visibleCaptains, visibleDraftBans, visibleDraftHovers, visibleDraftPicks } from '../src/shared/live-draft';
+import {
+  matchupSlots,
+  visibleCaptains,
+  visibleDraftBans,
+  visibleDraftHovers,
+  visibleDraftPicks,
+  visibleDraftSlots,
+} from '../src/shared/live-draft';
 import { scorePositions, type DraftData } from '../src/shared/draft';
 import { draftPickIds } from '../src/ui/match/draftPicks';
 import { captainsTurnLabel } from '../src/ui/match/MatchToolbar';
@@ -52,6 +59,42 @@ describe('captains draft on the page', () => {
       { team: 'radiant', heroId: 1 },
       { team: 'dire', heroId: 2 },
     ]);
+  });
+
+  it('puts captain picks into the matchup matrix without giving them a player', () => {
+    const matrix = (live: LiveState) =>
+      matchupSlots(visibleDraftSlots(live, true, 1001), visibleDraftPicks(live, true, 1001));
+    const heroes = (slots: ReturnType<typeof matrix>) => ({
+      radiant: slots.radiant.map((row) => row.pick),
+      dire: slots.dire.map((row) => row.pick),
+    });
+    const live = captainsLive();
+    const slots = matrix(live);
+    // The side-less pick 7 stays out; each side's picks fill its free rows in draft order.
+    expect(heroes(slots)).toEqual({
+      radiant: [1, undefined, undefined, undefined, undefined],
+      dire: [2, undefined, undefined, undefined, undefined],
+    });
+    expect(slots.radiant[0]).toMatchObject({ captainPick: true, isSelf: false });
+    // Player rows are unchanged.
+    expect(visibleDraftSlots(live, true, 1001).radiant.every((row) => row.pick === undefined)).toBe(true);
+    // A hovered row gives way only when no empty row is left; an owned hero is not repeated.
+    const owned = captainsLive({
+      picks: [
+        { order: 1, heroId: 1, team: 'radiant' },
+        { order: 2, heroId: 2, team: 'radiant' },
+      ],
+    });
+    owned.draft!.picks = [{ slot: 1, team: 'radiant', heroId: 1 }];
+    owned.draft!.hovers = [{ slot: 0, team: 'radiant', heroId: 9 }];
+    owned.draft!.slots = [
+      { slot: 0, team: 'radiant', teamSlot: 0 },
+      { slot: 1, team: 'radiant', teamSlot: 1 },
+    ];
+    const ownedSlots = matrix(owned);
+    expect(heroes(ownedSlots).radiant).toEqual([undefined, 1, 2, undefined, undefined]);
+    expect(ownedSlots.radiant[0]!.hover).toBe(9);
+    expect(ownedSlots.radiant[1]!.captainPick).toBeUndefined();
   });
 
   it('keeps a pick whose side is unknown out of suggestions without giving it a side', () => {

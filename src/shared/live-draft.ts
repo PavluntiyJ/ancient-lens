@@ -191,8 +191,37 @@ export type VisibleDraftSlot = {
   hoverBanned: boolean;
   lanes: Position[];
   isSelf: boolean;
+  /** A captain picked the hero for the side; no player in this row owns it. */
+  captainPick?: boolean;
 };
 export type DraftSlots = Record<Team, VisibleDraftSlot[]>;
+
+/**
+ * Slots for the matchup matrix: a side's picks that no player owns yet (captain picks in
+ * Captains Mode/Draft) fill its rows without a pick, in draft order, empty rows before
+ * hovered ones. Player rows keep `visibleDraftSlots`, since these heroes have no player.
+ */
+export function matchupSlots(slots: DraftSlots, picks: VisiblePick[]): DraftSlots {
+  const filled = {} as DraftSlots;
+  for (const team of draftTeams) {
+    const rows = slots[team].map((row) => ({ ...row }));
+    const unplaced = picks.filter((pick) => pick.team === team && !rows.some((row) => row.pick === pick.heroId));
+    const free = [
+      ...rows.filter((row) => row.pick === undefined && row.hover === undefined),
+      ...rows.filter((row) => row.pick === undefined && row.hover !== undefined),
+    ];
+    unplaced.forEach((pick, index) => {
+      const row = free[index];
+      if (!row) return;
+      row.pick = pick.heroId;
+      row.hover = undefined;
+      row.hoverBanned = false;
+      row.captainPick = true;
+    });
+    filled[team] = rows;
+  }
+  return filled;
+}
 const validTeamSlot = (slot: number | undefined): slot is TeamSlot =>
   slot !== undefined && Number.isInteger(slot) && slot >= 0 && slot < 5;
 const nativeSlot = (player: LivePlayer) => (/^native\.\d+$/.test(player.key) ? Number(player.key.slice(7)) : undefined);

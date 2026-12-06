@@ -370,23 +370,33 @@ await scenario(
     await screenshot('captains-ban');
     // Picks: Radiant's first pick counts for Radiant; a pick whose side is unknown is only taken.
     await captainsDraft(
-      { kind: 'pick', number: 3 },
+      { kind: 'pick', number: 4 },
       'radiant',
       [
         { order: 1, heroId: 23, team: 'radiant' },
         { order: 2, heroId: 24, team: null },
+        { order: 3, heroId: 25, team: 'dire' },
       ],
       [21, 22],
     );
-    await waitFor(async () => (await turnText()) === 'Pick 3/10 · Radiant', 'Pick turn not shown');
+    await waitFor(async () => (await turnText()) === 'Pick 4/10 · Radiant', 'Pick turn not shown');
     await clickButton('Right panel: Picks for your team');
     await waitFor(
       () => execute('return !!document.querySelector(".suggestion-tile")'),
       'No suggestions after the first captain pick',
     );
-    assert.equal(await execute('return document.querySelector(".draft-scope")?.textContent'), 'Known picks: 2/10');
+    assert.equal(await execute('return document.querySelector(".draft-scope")?.textContent'), 'Known picks: 3/10');
     const suggested = await tiles();
-    assert.ok(![21, 22, 23, 24].some((id) => suggested.includes(id)), `A taken hero is suggested: ${suggested}`);
+    assert.ok(![21, 22, 23, 24, 25].some((id) => suggested.includes(id)), `A taken hero is suggested: ${suggested}`);
+    // The matrix pairs the sides' captain picks; the side-less pick has no row.
+    await clickButton('Left panel: Hero matchups');
+    await waitFor(
+      () =>
+        execute(
+          'return [...document.querySelectorAll(".matrix-axis[data-hero-id]")].map(el=>el.dataset.heroId+":"+((el.title || el.dataset.title).includes("captain\x27s pick"))).sort().join()',
+        ).then((axes) => axes === '23:true,25:true'),
+      'Captain picks are not in the matchup matrix',
+    );
     await screenshot('captains-pick');
 
     await emitDraft('0', [], 'DOTA_GAMERULES_STATE_INIT');
