@@ -101,10 +101,13 @@ among the discovered types, no duplicates) is used.
   (`m_nHeroPickState`), the team on turn (`m_iActiveTeam`) and the two `HeroID_t[24]` arrays
   `m_BannedHeroes` and `m_SelectedHeroes` from the game rules; all of it is on the draft
   screen for both teams. Captains' bans join the ban list; captain picks are published as
-  `draft.captains.picks`. The arrays say neither who picked a hero nor when: in a live lobby
-  each side's picks sat together in `m_SelectedHeroes`. The provider therefore gives a hero
-  that appears to the side that was on a pick turn in the read before; a hero seen on the
-  first read, or several new at once, stays without a side rather than a guess. Each change
+  `draft.captains.picks`. The arrays do not record the draft order: in two live lobbies
+  each side had its own half (picks 0–4 Radiant, 5–9 Dire; bans 0–6 Radiant, 7–13 Dire).
+  The provider gives a hero that appears to the side that was on a pick turn in the read
+  before; a hero seen on the first read, or several new at once, takes the side of its half,
+  unless a pick seen on its turn sat in the other half, in which case it stays without a side
+  for the rest of the match. While the captains' draft lasts, a player hero that no captain
+  picked is not a pick: lobby bots hold such heroes from the ban phase on. Each change
   of the arrays is logged with its slots (hero IDs only). The pick state is decoded by number,
   so a state whose counts do not fit the filled arrays drops the captains part and leaves the
   rest of the draft readable. `installed_client_dll_schema` checks the field sizes and

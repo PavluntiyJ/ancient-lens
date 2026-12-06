@@ -171,7 +171,8 @@ impl Captains {
 
 /// The side behind each captain pick. The arrays do not say who picked a hero, so a hero
 /// that appears belongs to the side that was on a pick turn in the read before. A hero seen
-/// on the first read, or several new at once (reads missed), stays side 0 rather than a guess.
+/// on the first read, or several new at once (reads missed), takes the side of its half of
+/// the array, unless a pick seen on its turn contradicted the halves; then it stays side 0.
 #[derive(Default)]
 pub(super) struct CaptainTeams {
     match_id: u64,
@@ -180,6 +181,8 @@ pub(super) struct CaptainTeams {
     /// The side on a pick turn in the previous read, else 0.
     picking: u8,
     started: bool,
+    /// A pick seen on its turn sat in the other side's half: sides come from turns only.
+    halves_differ: bool,
 }
 impl CaptainTeams {
     pub fn apply(&mut self, snapshot: &mut Snapshot) {
@@ -209,9 +212,27 @@ impl CaptainTeams {
             (Turn::Pick(_), team @ (2 | 3)) => team,
             _ => 0,
         };
+        // Each side's picks have their own half of the array (0..4 Radiant, 5..9 Dire in
+        // both live lobbies). The half names the side of picks made before the reader saw
+        // them, as long as every pick it saw on its turn agrees.
+        let half = |index: u8| match index {
+            0..=4 => 2,
+            5..=9 => 3,
+            _ => 0,
+        };
+        for pick in &captains.picks {
+            if let Some((_, team)) = self.seen.iter().find(|(hero, _)| *hero == pick.hero) {
+                if *team != 0 && *team != half(pick.index) {
+                    self.halves_differ = true;
+                }
+            }
+        }
         for pick in &mut captains.picks {
             if let Some(at) = self.seen.iter().position(|(hero, _)| *hero == pick.hero) {
-                pick.team = self.seen[at].1;
+                pick.team = match (self.seen[at].1, self.halves_differ) {
+                    (0, false) => half(pick.index),
+                    (team, _) => team,
+                };
                 pick.order = at as u8 + 1;
             }
         }
@@ -988,31 +1009,57 @@ mod tests {
     }
 
     #[test]
-    fn captain_picks_made_before_the_reader_started_stay_unattributed() {
+    fn captain_picks_made_before_the_reader_started_take_the_side_of_their_half() {
         // Started on the fourth pick (step 13): picks 1-3 were never on turn for it.
         let mut teams = CaptainTeams::default();
         let mut read = captains_step(13);
         teams.apply(&mut read);
         let captains = read.captains.as_ref().unwrap();
-        assert!(captains.picks.iter().all(|p| p.team == 0));
+        let sides: Vec<_> = captains.picks.iter().map(|p| (p.hero, p.team)).collect();
+        assert_eq!(sides, vec![(1, 2), (2, 3), (3, 3)]);
         assert_eq!((captains.turn, captains.active_team), (Turn::Pick(4), 2));
         let ctx = Context::fresh(&gsi(), 1001).unwrap();
         let out = finish_poll(gsi(), Some(&ctx), Ok(read), 1001);
         let published = &out["draft"]["captains"];
         assert_eq!(published["turn"], json!({"kind": "pick", "number": 4}));
         assert_eq!(published["activeTeam"], "radiant");
-        assert!(published["picks"]
-            .as_array()
+        assert_eq!(published["picks"][1]["team"], "dire");
+    }
+
+    #[test]
+    fn a_pick_outside_its_sides_half_leaves_sides_to_turns_for_the_match() {
+        // Pick 1 is Radiant's on turn but lands in Dire's half.
+        let moved = |at: usize| {
+            let mut read = captains_step(at);
+            for pick in &mut read.captains.as_mut().unwrap().picks {
+                if pick.hero == 1 {
+                    pick.index = 9;
+                }
+            }
+            read
+        };
+        let mut teams = CaptainTeams::default();
+        for at in 0..=8 {
+            teams.apply(&mut moved(at));
+        }
+        // Picks 2-4 land between two reads: no turn names their side and the halves are
+        // no longer trusted.
+        let mut read = moved(14);
+        teams.apply(&mut read);
+        let mut sides: Vec<_> = read
+            .captains
             .unwrap()
+            .picks
             .iter()
-            .all(|p| p["team"].is_null()));
-        // A new match forgets the old teams.
-        let mut next = captains_step(8);
+            .map(|p| (p.hero, p.team))
+            .collect();
+        sides.sort();
+        assert_eq!(sides, vec![(1, 2), (2, 0), (3, 0), (4, 0)]);
+        // A new match trusts the halves again.
+        let mut next = captains_step(13);
         next.match_id = 124;
-        let mut old = captains_step(8);
-        teams.apply(&mut old);
         teams.apply(&mut next);
-        assert_eq!(next.captains.unwrap().picks[0].team, 0);
+        assert!(next.captains.unwrap().picks.iter().all(|p| p.team != 0));
     }
 
     /// The first live Captains Mode lobby (December 2026, Radiant first, Dire's bans timed
@@ -1076,7 +1123,7 @@ mod tests {
     }
 
     #[test]
-    fn picks_landing_between_two_reads_stay_unattributed() {
+    fn picks_landing_between_two_reads_take_the_side_of_their_half() {
         let mut teams = CaptainTeams::default();
         for at in 0..=8 {
             teams.apply(&mut captains_step(at));
@@ -1092,7 +1139,7 @@ mod tests {
             .map(|p| (p.hero, p.team))
             .collect();
         picks.sort();
-        assert_eq!(picks, vec![(1, 2), (2, 0), (3, 0), (4, 0)]);
+        assert_eq!(picks, vec![(1, 2), (2, 3), (3, 3), (4, 2)]);
     }
 
     #[test]

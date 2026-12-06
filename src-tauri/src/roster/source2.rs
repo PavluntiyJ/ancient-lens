@@ -615,6 +615,20 @@ fn read_draft(
     }
     let mut banned = bans(memory, layout, rules)?;
     let captains = captains(memory, layout, rules)?;
+    // In a captains' draft a player can only own a hero the captain picked. Bots in a lobby
+    // hold other heroes from the ban phase on (live, December 2026); those are not picks.
+    if let Some(captains) = &captains {
+        selected.retain(|pick| {
+            let picked = captains.picks.iter().any(|own| own.hero == pick.hero);
+            if !picked {
+                picks::note(format!(
+                    "slot {} hero {} is no captain pick",
+                    pick.slot, pick.hero
+                ));
+            }
+            picked
+        });
+    }
     for (_, hero) in captains.iter().flat_map(|c| &c.bans) {
         if !banned.contains(hero) {
             banned.push(*hero);
@@ -1577,6 +1591,20 @@ mod tests {
         let out = read_captains(&captains_fixture(10, 2, &[14, 0, 93], &[]));
         assert_eq!(out.bans, vec![14, 93]);
         assert_eq!(out.captains.unwrap().bans, vec![(0, 14), (2, 93)]);
+    }
+
+    #[test]
+    fn players_holding_heroes_no_captain_picked_are_not_picks() {
+        // CM_SELECT2 after one captain pick. Lobby bots hold heroes from the ban phase on.
+        let mut m = captains_fixture(22, 2, &[14], &[1]);
+        m.d(0x12000 + 48, 1);
+        m.d(0x12000 + 96 + 48, 64);
+        let out = read_captains(&m);
+        assert_eq!(out.picks.iter().map(|p| p.hero).collect::<Vec<_>>(), [1]);
+        // Outside a captains' draft every player hero stays a pick.
+        let (_, l, c) = draft_fixture();
+        let out = read_stable_draft(&m, &l, 0x1000, 0x4000, &c, &[None; 2]).unwrap();
+        assert_eq!(out.picks.len(), 2);
     }
 
     #[test]
