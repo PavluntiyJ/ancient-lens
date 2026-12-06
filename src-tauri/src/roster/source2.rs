@@ -216,6 +216,36 @@ impl DraftLayout {
         })
     }
 }
+/// Captains Mode/Draft fields of C_DOTAGamerules. The two hero arrays are fixed
+/// `HeroID_t[24]`: bans by order, then captain picks by order.
+pub(crate) struct CaptainsLayout {
+    state: u64,
+    active_team: u64,
+    banned: u64,
+    selected: u64,
+}
+pub(crate) const CAPTAIN_SLOTS: u64 = 24;
+impl CaptainsLayout {
+    /// All four fields or none. Each array must own its 96 bytes: a field starting inside
+    /// one means the array shrank, and reading it whole would mix in other data.
+    pub(crate) fn new(rules: &Class) -> Option<Self> {
+        let array = |name: &str| {
+            let start = rules.field(name, CAPTAIN_SLOTS * 4).ok()?;
+            let end = start + CAPTAIN_SLOTS * 4;
+            rules
+                .fields
+                .values()
+                .all(|offset| *offset <= start || *offset >= end)
+                .then_some(start)
+        };
+        Some(Self {
+            state: rules.field("m_nHeroPickState", 4).ok()?,
+            active_team: rules.field("m_iActiveTeam", 4).ok()?,
+            banned: array("m_BannedHeroes")?,
+            selected: array("m_SelectedHeroes")?,
+        })
+    }
+}
 pub(crate) struct Layout {
     player_vector: u64,
     team_vector: u64,
@@ -231,6 +261,8 @@ pub(crate) struct Layout {
     /// Optional: All Pick/Turbo bans (no team).
     pub(crate) bans: Option<u64>,
     draft: Option<DraftLayout>,
+    /// Optional: Captains Mode/Draft turn, bans and team picks.
+    pub(crate) captains: Option<CaptainsLayout>,
     team_slot: Option<u64>,
     rank_tier: Option<u64>,
 }
@@ -256,6 +288,7 @@ impl Layout {
             // A missing ban field must not disable roster or picks.
             bans: rules.field("m_vecNewBannedHeroes", 16).ok(),
             draft: DraftLayout::new(classes),
+            captains: CaptainsLayout::new(rules),
             team_slot: team.field("m_iTeamSlot", 4).ok(),
             // PlayerResourcePlayerData_t schema: m_iRankTier is int32.
             rank_tier: player.field("m_iRankTier", 4).ok(),
@@ -362,6 +395,64 @@ fn bans(memory: &impl Memory, layout: &Layout, rules: u64) -> Result<Vec<u32>> {
         .iter()
         .map(|v| u32::from_le_bytes(*v))
         .collect())
+}
+/// The captains' draft, or `None` outside Captains Mode/Draft. A state that does not fit the
+/// arrays is noted and dropped, not an error: slot picks and other bans stay readable.
+fn captains(memory: &impl Memory, layout: &Layout, rules: u64) -> Result<Option<picks::Captains>> {
+    let Some(fields) = &layout.captains else {
+        return Ok(None);
+    };
+    let state = memory.u32(rules + fields.state)?;
+    let Some((mode, turn)) = picks::captains_turn(state) else {
+        return Ok(None);
+    };
+    let active_team = match memory.u32(rules + fields.active_team)? {
+        team @ (2 | 3) => team as u8,
+        _ => 0,
+    };
+    let heroes = |field: u64| -> Result<Vec<(u8, u32)>> {
+        let data = memory.read(rules + field, CAPTAIN_SLOTS as usize * 4)?;
+        Ok(data
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .enumerate()
+            .map(|(index, v)| (index as u8, u32::from_le_bytes(*v)))
+            // 0 is an empty slot; -1 an unset HeroID_t.
+            .filter(|(_, hero)| *hero != 0 && *hero != u32::MAX)
+            .collect())
+    };
+    let captains = picks::Captains {
+        mode,
+        turn,
+        active_team,
+        bans: heroes(fields.banned)?,
+        picks: heroes(fields.selected)?
+            .into_iter()
+            .map(|(index, hero)| picks::TeamPick {
+                index,
+                hero,
+                team: 0,
+                order: 0,
+            })
+            .collect(),
+    };
+    // Slots as the game holds them (hero IDs and numbers only), so a live log shows the layout.
+    let raw = format!(
+        "captains state {state} team {active_team} bans {:?} picks {:?}",
+        captains.bans,
+        captains
+            .picks
+            .iter()
+            .map(|p| (p.index, p.hero))
+            .collect::<Vec<_>>()
+    );
+    if !captains.consistent() {
+        picks::note(format!("{raw} does not fit"));
+        return Ok(None);
+    }
+    picks::note(raw);
+    Ok(Some(captains))
 }
 fn read_roster(
     memory: &impl Memory,
@@ -523,6 +614,26 @@ fn read_draft(
         selected.push(picks::Pick { slot, team, hero });
     }
     let mut banned = bans(memory, layout, rules)?;
+    let captains = captains(memory, layout, rules)?;
+    // In a captains' draft a player can only own a hero the captain picked. Bots in a lobby
+    // hold other heroes from the ban phase on (live, December 2026); those are not picks.
+    if let Some(captains) = &captains {
+        selected.retain(|pick| {
+            let picked = captains.picks.iter().any(|own| own.hero == pick.hero);
+            if !picked {
+                picks::note(format!(
+                    "slot {} hero {} is no captain pick",
+                    pick.slot, pick.hero
+                ));
+            }
+            picked
+        });
+    }
+    for (_, hero) in captains.iter().flat_map(|c| &c.bans) {
+        if !banned.contains(hero) {
+            banned.push(*hero);
+        }
+    }
     // A confirmed pick outranks the ban list (seen in a bot lobby): keep the pick.
     banned.retain(|hero| {
         let picked = selected.iter().any(|pick| pick.hero == *hero);
@@ -531,7 +642,13 @@ fn read_draft(
         }
         !picked
     });
-    hovers.retain(|hover| !selected.iter().any(|pick| pick.hero == hover.hero));
+    hovers.retain(|hover| {
+        !selected.iter().any(|pick| pick.hero == hover.hero)
+            && !captains
+                .iter()
+                .flat_map(|c| &c.picks)
+                .any(|pick| pick.hero == hover.hero)
+    });
     if let Some(draft) = &layout.draft {
         for (entity, before) in teams.iter().zip(vectors) {
             if let (Some(entity), Some(before)) = (entity, before) {
@@ -560,6 +677,7 @@ fn read_draft(
         hovers,
         lanes,
         slots,
+        captains,
     };
     if let Some(reason) = snapshot.mismatch(ctx) {
         return Err(picks::incomplete(reason));
@@ -662,6 +780,8 @@ pub(crate) struct Provider<P: Platform> {
     session: Option<Session<P::Process>>,
     retry_after: Option<Instant>,
     last_error: Option<&'static str>,
+    /// Outlives sessions: a reconnect mid-draft must not forget who picked what.
+    captain_teams: picks::CaptainTeams,
 }
 impl<P: Platform> Default for Provider<P> {
     fn default() -> Self {
@@ -669,6 +789,7 @@ impl<P: Platform> Default for Provider<P> {
             session: None,
             retry_after: None,
             last_error: None,
+            captain_teams: picks::CaptainTeams::default(),
         }
     }
 }
@@ -716,8 +837,11 @@ impl<P: Platform> Provider<P> {
     }
     pub(crate) fn poll_draft(&mut self, ctx: &picks::Context) -> Result<picks::Snapshot> {
         self.connect()?;
-        let result = self.session.as_mut().unwrap().poll_draft(ctx);
+        let mut result = self.session.as_mut().unwrap().poll_draft(ctx);
         self.invalidate(&result);
+        if let Ok(snapshot) = &mut result {
+            self.captain_teams.apply(snapshot);
+        }
         result
     }
 }
@@ -778,6 +902,7 @@ mod tests {
             phase: 16,
             bans: Some(0x40),
             draft: None,
+            captains: None,
             team_slot: None,
             rank_tier: None,
         };
@@ -1395,5 +1520,147 @@ mod tests {
         m.q(0x28000, 0xa000);
         m.d(0x30000 + 5 * 0x70 + 16, 6);
         assert!(entities(&m, 0x1000, &types, &[0x50]).is_err());
+    }
+
+    /// A Captains Mode draft before any player owns a hero: rules at 0x5000, pick state at
+    /// +0x200, active team at +0x204, bans at +0x300 and captain picks at +0x400.
+    fn captains_fixture(state: u32, team: u32, bans: &[u32], selected: &[u32]) -> Fixture {
+        let (mut m, _, _) = draft_fixture();
+        for i in 0..10 {
+            m.d(0x12000 + i * 96 + 48, 0);
+        }
+        m.d(0x5200, state);
+        m.d(0x5204, team);
+        for (i, hero) in bans.iter().enumerate() {
+            m.d(0x5300 + i * 4, *hero);
+        }
+        for (i, hero) in selected.iter().enumerate() {
+            m.d(0x5400 + i * 4, *hero);
+        }
+        m
+    }
+    fn captains_layout() -> (Layout, picks::Context) {
+        let (_, mut l, c) = draft_fixture();
+        l.captains = Some(CaptainsLayout {
+            state: 0x200,
+            active_team: 0x204,
+            banned: 0x300,
+            selected: 0x400,
+        });
+        (l, c)
+    }
+    fn read_captains(m: &Fixture) -> picks::Snapshot {
+        let (l, c) = captains_layout();
+        read_stable_draft(m, &l, 0x1000, 0x4000, &c, &[None; 2]).unwrap()
+    }
+
+    #[test]
+    fn captains_mode_bans_and_team_picks_need_no_player_hero() {
+        // CM_BAN3, Dire on turn, two bans made.
+        let out = read_captains(&captains_fixture(9, 3, &[14, 74], &[]));
+        assert!(out.picks.is_empty());
+        assert_eq!(out.bans, vec![14, 74]);
+        let captains = out.captains.unwrap();
+        assert_eq!(
+            (captains.mode, captains.turn, captains.active_team),
+            (picks::CaptainsMode::Mode, picks::Turn::Ban(3), 3)
+        );
+        // CM_SELECT3: captains picked two heroes for their teams; no player owns one.
+        let out = read_captains(&captains_fixture(23, 2, &[14, 74, 93], &[1, 2]));
+        assert!(out.picks.is_empty() && out.bans == vec![14, 74, 93]);
+        let captains = out.captains.unwrap();
+        assert_eq!(captains.turn, picks::Turn::Pick(3));
+        assert_eq!(
+            captains
+                .picks
+                .iter()
+                .map(|p| (p.index, p.hero, p.team))
+                .collect::<Vec<_>>(),
+            vec![(0, 1, 0), (1, 2, 0)],
+            "the reader alone does not know who picked"
+        );
+        // Captains Draft numbers its own steps: CD_BAN2 with one ban.
+        let captains = read_captains(&captains_fixture(38, 2, &[14], &[]))
+            .captains
+            .unwrap();
+        assert_eq!(
+            (captains.mode, captains.turn),
+            (picks::CaptainsMode::Draft, picks::Turn::Ban(2))
+        );
+        // A ban missed on time leaves its step empty; later bans still count.
+        let out = read_captains(&captains_fixture(10, 2, &[14, 0, 93], &[]));
+        assert_eq!(out.bans, vec![14, 93]);
+        assert_eq!(out.captains.unwrap().bans, vec![(0, 14), (2, 93)]);
+    }
+
+    #[test]
+    fn players_holding_heroes_no_captain_picked_are_not_picks() {
+        // CM_SELECT2 after one captain pick. Lobby bots hold heroes from the ban phase on.
+        let mut m = captains_fixture(22, 2, &[14], &[1]);
+        m.d(0x12000 + 48, 1);
+        m.d(0x12000 + 96 + 48, 64);
+        let out = read_captains(&m);
+        assert_eq!(out.picks.iter().map(|p| p.hero).collect::<Vec<_>>(), [1]);
+        // Outside a captains' draft every player hero stays a pick.
+        let (_, l, c) = draft_fixture();
+        let out = read_stable_draft(&m, &l, 0x1000, 0x4000, &c, &[None; 2]).unwrap();
+        assert_eq!(out.picks.len(), 2);
+    }
+
+    #[test]
+    fn captains_state_that_does_not_fit_the_arrays_fails_closed() {
+        // A renumbered state, a hole in the picks, a step ahead of the turn, a hero twice,
+        // a non-hero value: the captains part is dropped, the rest of the draft stays.
+        for (state, bans, selected) in [
+            (23u32, vec![14u32], vec![1u32, 2, 3, 4, 5]),
+            (23, vec![14], vec![1, 0]),
+            (9, vec![14, 74, 93], vec![]),
+            (23, vec![14], vec![14, 2]),
+            (22, vec![14], vec![1001]),
+            (5, vec![14], vec![]),
+            (31, vec![14], vec![1, 2, 3]),
+        ] {
+            let out = read_captains(&captains_fixture(state, 2, &bans, &selected));
+            assert!(out.captains.is_none(), "{state} {bans:?} {selected:?}");
+        }
+        // Outside Captains Mode/Draft the arrays are not read at all.
+        let out = read_captains(&captains_fixture(1, 2, &[14], &[1]));
+        assert!(out.captains.is_none() && out.bans.is_empty());
+        // No captains fields in the schema: drafts read as before.
+        let (_, l, c) = draft_fixture();
+        let m = captains_fixture(23, 2, &[14], &[1, 2]);
+        let out = read_stable_draft(&m, &l, 0x1000, 0x4000, &c, &[None; 2]).unwrap();
+        assert!(out.captains.is_none() && out.bans.is_empty());
+    }
+
+    #[test]
+    fn captains_arrays_must_own_their_bytes() {
+        let class = |fields: &[(&str, u64)]| Class {
+            size: 0x1000,
+            fields: fields.iter().map(|(n, o)| (n.to_string(), *o)).collect(),
+        };
+        let full = [
+            ("m_nHeroPickState", 0x80),
+            ("m_iActiveTeam", 0x374),
+            ("m_BannedHeroes", 0x2b4),
+            ("m_SelectedHeroes", 0x314),
+        ];
+        // The installed build's offsets: two adjacent HeroID_t[24].
+        let layout = CaptainsLayout::new(&class(&full)).unwrap();
+        assert_eq!((layout.banned, layout.selected), (0x2b4, 0x314));
+        // A field inside an array: the array is shorter than 24.
+        let mut shrunk = full.to_vec();
+        shrunk.push(("m_iSomethingNew", 0x2f0));
+        assert!(CaptainsLayout::new(&class(&shrunk)).is_none());
+        // Any missing field drops the whole captains layout.
+        for skip in 0..full.len() {
+            let partial: Vec<_> = full
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| *i != skip)
+                .map(|(_, f)| *f)
+                .collect();
+            assert!(CaptainsLayout::new(&class(&partial)).is_none());
+        }
     }
 }

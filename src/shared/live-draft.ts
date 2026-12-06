@@ -1,5 +1,5 @@
 import { draftLanePositions, type Position } from './roles';
-import type { LivePlayer, LiveState, TeamSlot } from './domain';
+import type { LiveCaptains, LiveDraft, LivePlayer, LiveState, TeamSlot } from './domain';
 
 const phases = new Set([
   'DOTA_GAMERULES_STATE_WAIT_FOR_PLAYERS_TO_LOAD',
@@ -25,14 +25,39 @@ function nativeDraft(live: LiveState, now: number) {
     : undefined;
 }
 const validHero = (id: unknown): id is number => Number.isInteger(id) && (id as number) > 0 && (id as number) <= 1000;
+const sides = ['radiant', 'dire'];
+
+/** Captains' picks of a native draft, or none when the list is malformed. */
+function captainPicks(draft: LiveDraft): LiveCaptains['picks'] {
+  const rows = draft.captains?.picks;
+  if (
+    !Array.isArray(rows) ||
+    rows.length > 10 ||
+    rows.some((row) => !validHero(row.heroId) || (row.team !== null && !sides.includes(row.team))) ||
+    new Set(rows.map((row) => row.heroId)).size !== rows.length
+  )
+    return [];
+  return rows;
+}
+/** Every hero a native draft has taken, whether or not its side is known. */
+const takenHeroes = (draft: LiveDraft) =>
+  new Set([...draft.picks.map((pick) => pick.heroId), ...captainPicks(draft).map((pick) => pick.heroId)]);
 
 // A separate, replace-only snapshot: draft updates never populate player identity
 // rows or determine which accounts are fetched. Spectators keep GSI picks.
 export function visibleDraftPicks(live: LiveState, connected: boolean, now = Date.now()): VisiblePick[] {
   if (!connected || !live.matchId || live.matchId === '0' || !phases.has(live.gameState ?? '')) return [];
   const draft = nativeDraft(live, now);
+  // A captain's pick joins its side until a player of that side owns the hero.
   const rows: VisiblePick[] = draft
-    ? draft.picks
+    ? [
+        ...draft.picks,
+        ...captainPicks(draft).flatMap((pick) =>
+          pick.team && !draft.picks.some((own) => own.heroId === pick.heroId)
+            ? [{ team: pick.team, heroId: pick.heroId }]
+            : [],
+        ),
+      ]
     : (live.players ?? []).flatMap((player) =>
         validHero(player.heroId) ? [{ team: player.team, heroId: player.heroId }] : [],
       );
@@ -53,7 +78,7 @@ export function visibleDraftBans(live: LiveState, connected: boolean, now = Date
   if (!connected || !live.matchId || live.matchId === '0' || !phases.has(live.gameState ?? '')) return undefined;
   const draft = nativeDraft(live, now);
   if (!draft || !Array.isArray(draft.bans)) return undefined;
-  const picked = new Set(draft.picks.map((pick) => pick.heroId));
+  const picked = takenHeroes(draft);
   const bans = draft.bans;
   if (
     bans.length > 24 ||
@@ -63,6 +88,40 @@ export function visibleDraftBans(live: LiveState, connected: boolean, now = Date
   )
     return undefined;
   return [...bans];
+}
+
+export type VisibleCaptains = {
+  mode: LiveCaptains['mode'];
+  turn: LiveCaptains['turn'];
+  activeTeam?: 'radiant' | 'dire';
+  /** Captain picks whose side the reader did not see: taken, but not counted for a side. */
+  unassigned: number[];
+};
+/** The Captains Mode/Draft turn, while a native captains draft is live. */
+export function visibleCaptains(live: LiveState, connected: boolean, now = Date.now()): VisibleCaptains | undefined {
+  if (!connected || !live.matchId || live.matchId === '0' || !phases.has(live.gameState ?? '')) return undefined;
+  const draft = nativeDraft(live, now);
+  const captains = draft?.captains;
+  if (!draft || !captains || !['captains-mode', 'captains-draft'].includes(captains.mode)) return undefined;
+  const { kind, number } = captains.turn ?? {};
+  const turn: LiveCaptains['turn'] =
+    (kind === 'ban' || kind === 'pick') && Number.isInteger(number) && number! > 0 && number! <= 14
+      ? { kind, number }
+      : kind === 'assign'
+        ? { kind, number: null }
+        : { kind: 'waiting', number: null };
+  const owned = new Set(draft.picks.map((pick) => pick.heroId));
+  return {
+    mode: captains.mode,
+    turn,
+    activeTeam:
+      captains.activeTeam && sides.includes(captains.activeTeam) && (kind === 'ban' || kind === 'pick')
+        ? captains.activeTeam
+        : undefined,
+    unassigned: captainPicks(draft)
+      .filter((pick) => !pick.team && !owned.has(pick.heroId))
+      .map((pick) => pick.heroId),
+  };
 }
 
 export type VisibleHover = { team: 'radiant' | 'dire'; heroId: number; slot: number };
@@ -83,7 +142,7 @@ function draftHovers(live: LiveState, connected: boolean, now: number): VisibleH
     ['radiant', 'dire'].some((team) => rows.filter((row) => row.team === team).length > 5)
   )
     return [];
-  const excluded = new Set(draft.picks.map((pick) => pick.heroId));
+  const excluded = takenHeroes(draft);
   return rows
     .filter(
       (row) =>
@@ -132,8 +191,37 @@ export type VisibleDraftSlot = {
   hoverBanned: boolean;
   lanes: Position[];
   isSelf: boolean;
+  /** A captain picked the hero for the side; no player in this row owns it. */
+  captainPick?: boolean;
 };
 export type DraftSlots = Record<Team, VisibleDraftSlot[]>;
+
+/**
+ * Slots for the matchup matrix: a side's picks that no player owns yet (captain picks in
+ * Captains Mode/Draft) fill its rows without a pick, in draft order, empty rows before
+ * hovered ones. Player rows keep `visibleDraftSlots`, since these heroes have no player.
+ */
+export function matchupSlots(slots: DraftSlots, picks: VisiblePick[]): DraftSlots {
+  const filled = {} as DraftSlots;
+  for (const team of draftTeams) {
+    const rows = slots[team].map((row) => ({ ...row }));
+    const unplaced = picks.filter((pick) => pick.team === team && !rows.some((row) => row.pick === pick.heroId));
+    const free = [
+      ...rows.filter((row) => row.pick === undefined && row.hover === undefined),
+      ...rows.filter((row) => row.pick === undefined && row.hover !== undefined),
+    ];
+    unplaced.forEach((pick, index) => {
+      const row = free[index];
+      if (!row) return;
+      row.pick = pick.heroId;
+      row.hover = undefined;
+      row.hoverBanned = false;
+      row.captainPick = true;
+    });
+    filled[team] = rows;
+  }
+  return filled;
+}
 const validTeamSlot = (slot: number | undefined): slot is TeamSlot =>
   slot !== undefined && Number.isInteger(slot) && slot >= 0 && slot < 5;
 const nativeSlot = (player: LivePlayer) => (/^native\.\d+$/.test(player.key) ? Number(player.key.slice(7)) : undefined);

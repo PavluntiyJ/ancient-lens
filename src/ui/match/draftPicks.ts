@@ -11,6 +11,8 @@ export function draftPickIds(
   liveHovers: ReturnType<typeof visibleDraftHovers>,
   liveBans: ReturnType<typeof visibleDraftBans>,
   heroes: Hero[],
+  /** Captain picks whose side is unknown: never suggested, but counted for no side. */
+  taken: number[] = [],
 ) {
   const banIds = (liveBans ?? []).filter((id) => heroes.some((hero) => hero.id === id)).join(',');
   const picksFor = (team: string) => [
@@ -20,8 +22,7 @@ export function draftPickIds(
         .map((pick) => pick.heroId),
     ),
   ];
-  const confirmedIds = livePicks
-    .map((pick) => pick.heroId)
+  const confirmedIds = [...new Set([...livePicks.map((pick) => pick.heroId), ...taken])]
     .sort((a, b) => a - b)
     .join(',');
   const radiantIds = picksFor('radiant').join(',');

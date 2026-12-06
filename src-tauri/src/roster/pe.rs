@@ -277,6 +277,80 @@ mod tests {
             "Virtual tables: resource {:x?}, rules {:x?}, teams {:x?}",
             types.resource, types.rules, types.teams
         );
+        assert!(
+            layout.captains.is_some(),
+            "Captains Mode fields (m_nHeroPickState, m_iActiveTeam, m_BannedHeroes[24], \
+             m_SelectedHeroes[24]) not in C_DOTAGamerules"
+        );
+        let rules = &classes[CLASSES[3]];
+        println!(
+            "m_nHeroPickState {:#x}; m_iActiveTeam {:#x}; m_BannedHeroes {:#x}; m_SelectedHeroes {:#x}",
+            rules.fields["m_nHeroPickState"],
+            rules.fields["m_iActiveTeam"],
+            rules.fields["m_BannedHeroes"],
+            rules.fields["m_SelectedHeroes"],
+        );
+        assert_captains_states(&memory, &file, &bytes);
+    }
+
+    /// The reader decodes `DOTA_HeroPickState` by number (`picks::captains_turn`); the
+    /// schema's enum metadata names every number, so a renumbering shows up here first.
+    /// SchemaEnumInfoData_t: name at +8, enumerator count (u16) at +28, enumerators at +32;
+    /// each enumerator is 32 bytes, name pointer then the value.
+    fn assert_captains_states(memory: &Image<'_>, file: &PeFile64<'_>, bytes: &[u8]) {
+        use super::super::picks::{captains_turn, CaptainsMode, Turn};
+        let names = strings(&sections(file, bytes), "DOTA_HeroPickState");
+        let enums: Vec<Vec<(String, u64)>> = super::pointers(file, bytes)
+            .unwrap()
+            .into_iter()
+            .filter(|(address, target)| names.contains(target) && *address >= 8)
+            .filter_map(|(address, _)| {
+                let info = address - 8;
+                let count = u16::from_le_bytes(memory.read(info + 28, 2).ok()?.try_into().ok()?);
+                let list = memory.u64(info + 32).ok()?;
+                (0..count as u64)
+                    .map(|i| {
+                        let entry = list + i * 32;
+                        Some((
+                            memory.string(memory.u64(entry).ok()?).ok()?,
+                            memory.u64(entry + 8).ok()?,
+                        ))
+                    })
+                    .collect::<Option<Vec<_>>>()
+                    .filter(|values| !values.is_empty())
+            })
+            .collect();
+        assert_eq!(
+            enums.len(),
+            1,
+            "DOTA_HeroPickState must resolve unambiguously"
+        );
+        let mut captains = 0;
+        for (name, value) in &enums[0] {
+            let decoded = u32::try_from(*value).ok().and_then(captains_turn);
+            let step = |prefix: &str| name.strip_prefix(prefix).and_then(|n| n.parse::<u8>().ok());
+            let expected = [
+                ("DOTA_HEROPICK_STATE_CM_", CaptainsMode::Mode),
+                ("DOTA_HEROPICK_STATE_CD_", CaptainsMode::Draft),
+            ]
+            .into_iter()
+            .find_map(|(prefix, mode)| {
+                let rest = name.strip_prefix(prefix)?;
+                let turn = match rest {
+                    "INTRO" | "CAPTAINPICK" => Turn::Waiting,
+                    "PICK" => Turn::Assign,
+                    _ => step(&format!("{prefix}BAN"))
+                        .map(Turn::Ban)
+                        .or_else(|| step(&format!("{prefix}SELECT")).map(Turn::Pick))?,
+                };
+                Some((mode, turn))
+            });
+            assert_eq!(decoded, expected, "{name} = {value}");
+            captains += usize::from(expected.is_some());
+        }
+        // CM: intro, captain pick, 14 bans, 10 picks, assignment; CD: 2 + 6 + 10 + 1.
+        assert_eq!(captains, 27 + 19);
+        println!("DOTA_HeroPickState: {captains} captains states match");
     }
 
     /// `ANCIENT_ENGINE2_DLL=<…/game/bin/win64/engine2.dll>`: the export decodes to a registry

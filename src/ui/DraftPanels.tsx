@@ -404,7 +404,7 @@ export function HeroMatchups({
       <span
         className={`matrix-axis${hovered(slot) ? ' draft-hover' : ''}${id === undefined ? ' matrix-empty' : ''}`}
         data-hero-id={id}
-        title={`${name(slot)} · ${team === 'radiant' ? 'Radiant' : 'Dire'}${hovered(slot) ? ' · hovered' : ''}`}
+        title={`${name(slot)} · ${team === 'radiant' ? 'Radiant' : 'Dire'}${hovered(slot) ? ' · hovered' : ''}${slot?.captainPick ? " · captain's pick" : ''}`}
       >
         {id === undefined ? (
           <span className="matchup-unknown">—</span>

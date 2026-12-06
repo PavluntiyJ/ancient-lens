@@ -342,6 +342,63 @@ await scenario(
     );
     assert.equal(batches.length, beforeAnonymous, 'Hover created profile requests');
     assert.equal(totalBatches.length, beforeTotals, 'Hover created lifetime requests');
+
+    // Captains Mode: the captains ban and pick before any player owns a hero.
+    const captainsDraft = (turn, activeTeam, captainPicks, bans) =>
+      emitDraft('810005', [], undefined, bans, [], [], 'ready', {
+        warmUp: true,
+        captains: { mode: 'captains-mode', turn, activeTeam, picks: captainPicks },
+      });
+    const turnText = () => execute('return document.querySelector(".captains-turn")?.textContent ?? ""');
+    const tiles = () =>
+      execute('return [...document.querySelectorAll(".suggestion-tile")].map(el=>Number(el.dataset.heroId))');
+    await captainsDraft({ kind: 'ban', number: 3 }, 'dire', [], [21, 22]);
+    await waitFor(async () => (await turnText()) === 'Ban 3/14 · Your turn', 'Captains turn not in the title bar');
+    // Before the first pick the other side's best heroes are the ban candidates, from win rates.
+    await clickButton('Right panel: Picks for Radiant');
+    await waitFor(
+      () => execute('return !!document.querySelector(".suggestion-tile")'),
+      'No suggestions during the ban phase',
+    );
+    assert.ok(
+      await execute(
+        'return [...document.querySelectorAll(".analysis-title")].some(el=>el.textContent==="Ban candidates · best for Radiant")',
+      ),
+      'The other side is not named as ban candidates',
+    );
+    assert.ok(!(await tiles()).some((id) => [21, 22].includes(id)), 'A banned hero is suggested');
+    await screenshot('captains-ban');
+    // Picks: Radiant's first pick counts for Radiant; a pick whose side is unknown is only taken.
+    await captainsDraft(
+      { kind: 'pick', number: 4 },
+      'radiant',
+      [
+        { order: 1, heroId: 23, team: 'radiant' },
+        { order: 2, heroId: 24, team: null },
+        { order: 3, heroId: 25, team: 'dire' },
+      ],
+      [21, 22],
+    );
+    await waitFor(async () => (await turnText()) === 'Pick 4/10 · Radiant', 'Pick turn not shown');
+    await clickButton('Right panel: Picks for your team');
+    await waitFor(
+      () => execute('return !!document.querySelector(".suggestion-tile")'),
+      'No suggestions after the first captain pick',
+    );
+    assert.equal(await execute('return document.querySelector(".draft-scope")?.textContent'), 'Known picks: 3/10');
+    const suggested = await tiles();
+    assert.ok(![21, 22, 23, 24, 25].some((id) => suggested.includes(id)), `A taken hero is suggested: ${suggested}`);
+    // The matrix pairs the sides' captain picks; the side-less pick has no row.
+    await clickButton('Left panel: Hero matchups');
+    await waitFor(
+      () =>
+        execute(
+          'return [...document.querySelectorAll(".matrix-axis[data-hero-id]")].map(el=>el.dataset.heroId+":"+((el.title || el.dataset.title).includes("captain\x27s pick"))).sort().join()',
+        ).then((axes) => axes === '23:true,25:true'),
+      'Captain picks are not in the matchup matrix',
+    );
+    await screenshot('captains-pick');
+
     await emitDraft('0', [], 'DOTA_GAMERULES_STATE_INIT');
     fx.hoverDraft = false;
     console.log(

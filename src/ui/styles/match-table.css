@@ -39,6 +39,21 @@
   font-size: var(--fs-md);
   font-weight: 500;
 }
+/* Captains draft turn: the team on turn in its colour; the own turn stands out. */
+.captains-turn {
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: var(--fs-base);
+}
+.captains-turn.radiant {
+  color: var(--radiant);
+}
+.captains-turn.dire {
+  color: var(--dire);
+}
+.captains-turn.own {
+  font-weight: 600;
+}
 .match-id {
   color: var(--muted);
   font-size: var(--fs-base);
