@@ -152,6 +152,7 @@ falls back to GSI data for every status but `ready`.
 | Roster | Linux    | Live in spectator mode and as a participant (October 13–14, 2026)                                                         |
 | Roster | Windows  | Offline on build 6969; live while watching a match (October 28, 2026) and as a participant (October 29, 2026), build 6969 |
 | Draft  | Windows  | Live during an own role-queue ranked hero selection on build 6969 (October 29, 2026): picks, hovers, bans, lanes          |
+| Draft  | Windows  | Live in four Captains Mode lobbies on build 7010 (December 6, 2026): turns, captains' bans and picks, sides, assignment   |
 
 Synthetic tests cover the shared logic on both systems. None of this establishes behaviour on
 future builds or the anti-cheat response.
