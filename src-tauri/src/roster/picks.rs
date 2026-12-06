@@ -73,11 +73,135 @@ pub(super) struct Snapshot {
     pub match_id: u64,
     pub phase: u32,
     pub picks: Vec<Pick>,
-    /// All Pick/Turbo bans carry no team.
+    /// Bans carry no team: All Pick/Turbo votes and captains' bans alike.
     pub bans: Vec<u32>,
     pub hovers: Vec<Pick>,
     pub lanes: Vec<Lane>,
     pub slots: Vec<Slot>,
+    /// Captains Mode or Captains Draft: the captains' turn and team picks.
+    pub captains: Option<Captains>,
+}
+
+/// Captains Mode and Captains Draft let a captain pick for the team before any player owns
+/// a hero, so those picks have no player slot. Everything here is on the game's own draft
+/// screen for both teams: whose turn it is, the bans and the picks.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum CaptainsMode {
+    Mode,
+    Draft,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Turn {
+    /// Intro or choosing captains: nothing banned or picked yet.
+    Waiting,
+    /// The n-th ban of the draft, from 1.
+    Ban(u8),
+    /// The n-th captain pick of the draft, from 1.
+    Pick(u8),
+    /// All ten heroes picked; players take theirs from the team's picks.
+    Assign,
+}
+/// `DOTA_HeroPickState` values of the December 2026 build, checked offline against the
+/// installed client schema by `installed_client_dll_schema`. A renumbering cannot pass
+/// `Captains::consistent`, so it fails closed instead of misreading the draft.
+pub(super) fn captains_turn(state: u32) -> Option<(CaptainsMode, Turn)> {
+    use CaptainsMode::{Draft, Mode};
+    Some(match state {
+        5 | 6 => (Mode, Turn::Waiting),
+        7..=20 => (Mode, Turn::Ban((state - 6) as u8)),
+        21..=30 => (Mode, Turn::Pick((state - 20) as u8)),
+        31 => (Mode, Turn::Assign),
+        35 | 36 => (Draft, Turn::Waiting),
+        37..=42 => (Draft, Turn::Ban((state - 36) as u8)),
+        43..=52 => (Draft, Turn::Pick((state - 42) as u8)),
+        53 => (Draft, Turn::Assign),
+        _ => return None,
+    })
+}
+pub(super) const CAPTAIN_PICKS: usize = 10;
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct TeamPick {
+    /// The captain pick's number in the draft, from 1.
+    pub order: u8,
+    pub hero: u32,
+    /// 2 or 3 once the pick's turn was seen; 0 when the reader started after it.
+    pub team: u8,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Captains {
+    pub mode: CaptainsMode,
+    pub turn: Turn,
+    /// The team on turn, 2 or 3; 0 between turns.
+    pub active_team: u8,
+    /// Captains' bans by order, from 1; a ban missed on time stays empty.
+    pub bans: Vec<(u8, u32)>,
+    pub picks: Vec<TeamPick>,
+}
+impl Captains {
+    /// Whether the filled bans and picks fit the turn: nothing after the current step, and
+    /// every pick before it made (a pick never times out empty, a ban may).
+    pub fn consistent(&self) -> bool {
+        let max_bans = match self.mode {
+            CaptainsMode::Mode => 14,
+            CaptainsMode::Draft => 6,
+        };
+        let picks = self.picks.len();
+        let bans_before = |n: u8| self.bans.iter().all(|(order, _)| *order < n);
+        let picks_in_order = self
+            .picks
+            .iter()
+            .enumerate()
+            .all(|(index, pick)| pick.order as usize == index + 1);
+        let heroes: BTreeSet<u32> = self
+            .bans
+            .iter()
+            .map(|(_, hero)| *hero)
+            .chain(self.picks.iter().map(|pick| pick.hero))
+            .collect();
+        picks_in_order
+            && heroes.len() == self.bans.len() + picks
+            && heroes.iter().all(|hero| (1..=1000).contains(hero))
+            && self
+                .bans
+                .iter()
+                .all(|(order, _)| (1..=max_bans).contains(order))
+            && [0, 2, 3].contains(&self.active_team)
+            && match self.turn {
+                Turn::Waiting => self.bans.is_empty() && picks == 0,
+                Turn::Ban(n) => n <= max_bans && bans_before(n),
+                Turn::Pick(n) => picks + 1 == n as usize,
+                Turn::Assign => picks == CAPTAIN_PICKS,
+            }
+    }
+}
+
+/// The team behind each captain pick, learned while the pick was on turn: the arrays
+/// hold heroes in draft order but not who picked them, and the order differs between
+/// patches. Picks made before the reader started keep team 0 rather than a guess.
+#[derive(Default)]
+pub(super) struct CaptainTeams {
+    match_id: u64,
+    teams: [u8; CAPTAIN_PICKS],
+}
+impl CaptainTeams {
+    pub fn apply(&mut self, snapshot: &mut Snapshot) {
+        if self.match_id != snapshot.match_id {
+            *self = Self {
+                match_id: snapshot.match_id,
+                ..Self::default()
+            };
+        }
+        let Some(captains) = snapshot.captains.as_mut() else {
+            return;
+        };
+        // The latest read while the pick is on turn wins: the turn only ends with the pick.
+        if let (Turn::Pick(n), team @ (2 | 3)) = (captains.turn, captains.active_team) {
+            self.teams[n as usize - 1] = team;
+        }
+        for pick in &mut captains.picks {
+            pick.team = self.teams[pick.order as usize - 1];
+        }
+    }
 }
 pub(super) const MAX_BANS: usize = 24;
 /// Why the latest draft read was rejected as "incomplete". Diagnostics only: the
@@ -132,7 +256,22 @@ impl Snapshot {
                 .iter()
                 .all(|team| rows.iter().filter(|p| p.team == *team).count() <= 5)
         };
-        let checks: [(&'static str, bool); 18] = [
+        let captain_picks = self.captains.as_ref().is_none_or(|captains| {
+            captains.consistent()
+                && captains.picks.iter().all(|pick| {
+                    [0, 2, 3].contains(&pick.team)
+                        && !self.bans.contains(&pick.hero)
+                        // A player who took the hero is on the team that picked it.
+                        && self.picks.iter().all(|own| {
+                            own.hero != pick.hero || pick.team == 0 || own.team == pick.team
+                        })
+                })
+                && [2, 3]
+                    .iter()
+                    .all(|team| captains.picks.iter().filter(|p| p.team == *team).count() <= 5)
+        });
+        let checks: [(&'static str, bool); 19] = [
+            ("captain picks", captain_picks),
             ("match id", self.match_id == ctx.match_id),
             ("phase", Some(self.phase) == phase_number(&ctx.phase)),
             ("pick count", self.picks.len() <= 10),
@@ -231,6 +370,34 @@ fn visible_lanes<'a>(lanes: &'a [Lane], ctx: &Context) -> impl Iterator<Item = &
         .iter()
         .filter(move |lane| !selecting || lane.team == team)
 }
+fn side(team: u8) -> Value {
+    match team {
+        2 => json!("radiant"),
+        3 => json!("dire"),
+        _ => Value::Null,
+    }
+}
+/// `{mode, turn: {kind, number}, activeTeam, picks: [{order, heroId, team}]}`; a pick's team
+/// is null when the reader did not see its turn. Captains' bans are in the draft's `bans`.
+fn captains_json(captains: &Captains) -> Value {
+    let (kind, number) = match captains.turn {
+        Turn::Waiting => ("waiting", None),
+        Turn::Ban(n) => ("ban", Some(n)),
+        Turn::Pick(n) => ("pick", Some(n)),
+        Turn::Assign => ("assign", None),
+    };
+    json!({
+        "mode": match captains.mode {
+            CaptainsMode::Mode => "captains-mode",
+            CaptainsMode::Draft => "captains-draft",
+        },
+        "turn": {"kind": kind, "number": number},
+        "activeTeam": side(captains.active_team),
+        "picks": captains.picks.iter().map(|p| json!({
+            "order": p.order, "heroId": p.hero, "team": side(p.team)
+        })).collect::<Vec<_>>(),
+    })
+}
 pub(super) fn finish_poll(
     mut current: Value,
     requested: Option<&Context>,
@@ -271,6 +438,9 @@ pub(super) fn finish_poll(
                 })).collect::<Vec<_>>(),
                 "bans": snapshot.bans
             });
+            if let Some(captains) = &snapshot.captains {
+                current["draft"]["captains"] = captains_json(captains);
+            }
         }
         Ok(snapshot) => {
             if let Some(reason) = snapshot.mismatch(requested) {
@@ -307,6 +477,11 @@ pub(super) fn carry(mut current: Value, previous: &Value, now_ms: i64) -> Value 
             .is_some_and(Vec::is_empty);
         if empty && kept["bans"].as_array().is_some_and(|bans| !bans.is_empty()) {
             current["draft"]["bans"] = kept["bans"].clone();
+        }
+        // So are captains' picks: the pick state can leave the captains' range after
+        // hero selection, while players still own only some of the team's heroes.
+        if current["draft"].get("captains").is_none() && kept["captains"].is_object() {
+            current["draft"]["captains"] = kept["captains"].clone();
         }
         return current;
     }
@@ -356,6 +531,7 @@ mod tests {
             hovers: vec![],
             lanes: vec![],
             slots: vec![],
+            captains: None,
         }
     }
     #[test]
@@ -665,6 +841,193 @@ mod tests {
         assert_eq!(tag("retrying", "unused"), "retrying");
     }
 
+    /// A made-up Captains Mode order (14 bans, 10 picks, five a team): the reader must not
+    /// depend on the real order, which changes between patches.
+    const CM_ORDER: [(bool, u8); 24] = {
+        const B: bool = false;
+        const P: bool = true;
+        [
+            (B, 2),
+            (B, 3),
+            (B, 3),
+            (B, 2),
+            (B, 3),
+            (B, 3),
+            (B, 2),
+            (P, 2),
+            (P, 3),
+            (B, 2),
+            (B, 2),
+            (B, 3),
+            (P, 3),
+            (P, 2),
+            (P, 2),
+            (P, 3),
+            (P, 3),
+            (P, 2),
+            (B, 2),
+            (B, 3),
+            (B, 3),
+            (B, 2),
+            (P, 2),
+            (P, 3),
+        ]
+    };
+    /// The draft as memory holds it while step `at` (from 0) is on turn; 24 is the
+    /// assignment after the last pick. Bans are heroes 101.., picks 1...
+    fn captains_step(at: usize) -> Snapshot {
+        let (mut bans, mut team_picks) = (Vec::new(), Vec::new());
+        for (is_pick, _) in &CM_ORDER[..at] {
+            if *is_pick {
+                let order = team_picks.len() as u8 + 1;
+                team_picks.push(TeamPick {
+                    order,
+                    hero: order as u32,
+                    team: 0,
+                });
+            } else {
+                let order = bans.len() as u8 + 1;
+                bans.push((order, 100 + order as u32));
+            }
+        }
+        let (turn, active_team) = match CM_ORDER.get(at) {
+            Some((true, team)) => (Turn::Pick(team_picks.len() as u8 + 1), *team),
+            Some((false, team)) => (Turn::Ban(bans.len() as u8 + 1), *team),
+            None => (Turn::Assign, 0),
+        };
+        Snapshot {
+            match_id: 123,
+            phase: 2,
+            picks: vec![],
+            bans: bans.iter().map(|(_, hero)| *hero).collect(),
+            hovers: vec![],
+            lanes: vec![],
+            slots: vec![],
+            captains: Some(Captains {
+                mode: CaptainsMode::Mode,
+                turn,
+                active_team,
+                bans,
+                picks: team_picks,
+            }),
+        }
+    }
+
+    #[test]
+    fn captains_mode_sequence_attributes_every_pick_to_its_team() {
+        let ctx = Context::fresh(&gsi(), 1001).unwrap();
+        let mut teams = CaptainTeams::default();
+        let expected: Vec<u8> = CM_ORDER
+            .iter()
+            .filter(|(is_pick, _)| *is_pick)
+            .map(|(_, team)| *team)
+            .collect();
+        for at in 0..=CM_ORDER.len() {
+            // The worker reads several times per turn.
+            for _ in 0..3 {
+                let mut read = captains_step(at);
+                assert!(read.captains.as_ref().unwrap().consistent(), "step {at}");
+                teams.apply(&mut read);
+                assert_eq!(read.mismatch(&ctx), None, "step {at}");
+                let captains = read.captains.unwrap();
+                for pick in &captains.picks {
+                    assert_eq!(pick.team, expected[pick.order as usize - 1], "step {at}");
+                }
+            }
+        }
+        // After the draft every captain pick has a team and each team has five.
+        let mut done = captains_step(CM_ORDER.len());
+        teams.apply(&mut done);
+        let out = finish_poll(gsi(), Some(&ctx), Ok(done), 1001);
+        assert_eq!(out["draftStatus"], "ready");
+        assert_eq!(out["draft"]["bans"].as_array().unwrap().len(), 14);
+        let captains = &out["draft"]["captains"];
+        assert_eq!(captains["mode"], "captains-mode");
+        assert_eq!(captains["turn"], json!({"kind": "assign", "number": null}));
+        for side in ["radiant", "dire"] {
+            assert_eq!(
+                captains["picks"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter(|p| p["team"] == side)
+                    .count(),
+                5
+            );
+        }
+    }
+
+    #[test]
+    fn captain_picks_made_before_the_reader_started_stay_unattributed() {
+        // Started on the fourth pick (step 13): picks 1-3 were never on turn for it.
+        let mut teams = CaptainTeams::default();
+        let mut read = captains_step(13);
+        teams.apply(&mut read);
+        let captains = read.captains.as_ref().unwrap();
+        assert!(captains.picks.iter().all(|p| p.team == 0));
+        assert_eq!((captains.turn, captains.active_team), (Turn::Pick(4), 2));
+        let ctx = Context::fresh(&gsi(), 1001).unwrap();
+        let out = finish_poll(gsi(), Some(&ctx), Ok(read), 1001);
+        let published = &out["draft"]["captains"];
+        assert_eq!(published["turn"], json!({"kind": "pick", "number": 4}));
+        assert_eq!(published["activeTeam"], "radiant");
+        assert!(published["picks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|p| p["team"].is_null()));
+        // A new match forgets the old teams.
+        let mut next = captains_step(8);
+        next.match_id = 124;
+        let mut old = captains_step(8);
+        teams.apply(&mut old);
+        teams.apply(&mut next);
+        assert_eq!(next.captains.unwrap().picks[0].team, 0);
+    }
+
+    #[test]
+    fn captain_picks_conflicting_with_players_or_bans_are_rejected() {
+        let ctx = Context::fresh(&gsi(), 1001).unwrap();
+        let mut teams = CaptainTeams::default();
+        for at in 0..=9 {
+            let mut read = captains_step(at);
+            teams.apply(&mut read);
+        }
+        // Pick 1 was Radiant's; a Dire player owning that hero contradicts it.
+        let mut read = captains_step(9);
+        teams.apply(&mut read);
+        read.picks.push(Pick {
+            slot: 5,
+            team: 3,
+            hero: 1,
+        });
+        assert_eq!(read.mismatch(&ctx), Some("captain picks"));
+        read.picks[0].team = 2;
+        read.picks[0].slot = 0;
+        assert_eq!(read.mismatch(&ctx), None, "the Radiant player took it");
+        // A captain pick in the ban list.
+        let mut read = captains_step(9);
+        read.bans.push(2);
+        assert_eq!(read.mismatch(&ctx), Some("captain picks"));
+    }
+
+    #[test]
+    fn captains_part_is_omitted_outside_captains_drafts_and_carried_after_it() {
+        let ctx = Context::fresh(&gsi(), 1001).unwrap();
+        let plain = finish_poll(gsi(), Some(&ctx), Ok(snapshot()), 1001);
+        assert!(plain["draft"].get("captains").is_none());
+        let mut teams = CaptainTeams::default();
+        let mut read = captains_step(24);
+        teams.apply(&mut read);
+        let previous = finish_poll(gsi(), Some(&ctx), Ok(read), 1001);
+        // The next read no longer sees a captains state: the picks are kept.
+        let mut later = captains_step(24);
+        later.captains = None;
+        let current = finish_poll(gsi(), Some(&ctx), Ok(later), 1002);
+        let carried = carry(current, &previous, 1002);
+        assert_eq!(carried["draft"]["captains"], previous["draft"]["captains"]);
+    }
+
     mod proptests {
         use super::*;
         use proptest::prelude::*;
@@ -752,6 +1115,7 @@ mod tests {
                             hovers: vec![],
                             lanes,
                             slots: draft_slots,
+                            captains: None,
                         };
                         DraftCase {
                             snapshot,

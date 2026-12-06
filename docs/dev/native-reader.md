@@ -96,6 +96,17 @@ among the discovered types, no duplicates) is used.
   names or account IDs. Picks confirmed in a match are kept through short incomplete reads.
   Memory holds every player's lane, but until hero selection ends `picks::finish_poll`
   publishes only the local team's lanes, because the game does not show enemy roles yet.
+- **Captains Mode and Captains Draft.** A captain picks for the team before any player owns
+  a hero, so these picks have no player slot. The reader takes the pick state
+  (`m_nHeroPickState`), the team on turn (`m_iActiveTeam`) and the two `HeroID_t[24]` arrays
+  `m_BannedHeroes` and `m_SelectedHeroes` from the game rules; all of it is on the draft
+  screen for both teams. Captains' bans join the ban list; captain picks are published as
+  `draft.captains.picks`. The arrays hold heroes in draft order but not the team, so the
+  provider records the team on turn for each pick while it is on turn; a pick made before the
+  reader started stays without a team rather than a guess. The pick state is decoded by
+  number, so a state that does not fit the filled arrays drops the captains part and leaves
+  the rest of the draft readable. `installed_client_dll_schema` checks the field sizes and
+  every `DOTA_HeroPickState` number against the installed client.
 
 ### Statuses
 

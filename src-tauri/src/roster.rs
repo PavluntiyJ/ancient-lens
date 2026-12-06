@@ -663,6 +663,7 @@ mod tests {
                         lanes: vec![],
                         slots: vec![],
                         bans: vec![],
+                        captains: None,
                     })
                 });
                 (identity, draft)
