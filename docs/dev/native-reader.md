@@ -101,7 +101,7 @@ among the discovered types, no duplicates) is used.
   (`m_nHeroPickState`), the team on turn (`m_iActiveTeam`) and the two `HeroID_t[24]` arrays
   `m_BannedHeroes` and `m_SelectedHeroes` from the game rules; all of it is on the draft
   screen for both teams. Captains' bans join the ban list; captain picks are published as
-  `draft.captains.picks`. The arrays do not record the draft order: in two live lobbies
+  `draft.captains.picks`. The arrays do not record the draft order: in three live lobbies
   each side had its own half (picks 0–4 Radiant, 5–9 Dire; bans 0–6 Radiant, 7–13 Dire).
   The provider gives a hero that appears to the side that was on a pick turn in the read
   before; a hero seen on the first read, or several new at once, takes the side of its half,

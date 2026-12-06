@@ -213,7 +213,7 @@ impl CaptainTeams {
             _ => 0,
         };
         // Each side's picks have their own half of the array (0..4 Radiant, 5..9 Dire in
-        // both live lobbies). The half names the side of picks made before the reader saw
+        // three live lobbies). The half names the side of picks made before the reader saw
         // them, as long as every pick it saw on its turn agrees.
         let half = |index: u8| match index {
             0..=4 => 2,
