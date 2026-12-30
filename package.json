@@ -36,7 +36,7 @@
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
-    "lucide-react": "1.94.0",
+    "lucide-react": "1.96.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7"
@@ -49,15 +49,15 @@
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.0.0",
-    "@upstash/context7-mcp": "4.9.15",
-    "@vitejs/plugin-react": "6.3.1",
+    "@upstash/context7-mcp": "4.9.20",
+    "@vitejs/plugin-react": "6.4.0",
     "fast-check": "^4.11.0",
     "fflate": "^0.8.4",
     "happy-dom": "21.0.4",
-    "oxlint": "1.98.0",
+    "oxlint": "1.99.0",
     "prettier": "3.10.3",
     "typescript": "7.1.2",
-    "vite": "8.4.4",
+    "vite": "8.4.6",
     "vitest": "5.1.2"
   },
   "engines": {
