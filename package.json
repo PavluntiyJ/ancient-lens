@@ -51,7 +51,7 @@
     "@types/react-dom": "^19.0.0",
     "@upstash/context7-mcp": "4.9.15",
     "@vitejs/plugin-react": "6.3.1",
-    "fast-check": "^4.11.0",
+    "fast-check": "^5.0.1",
     "fflate": "^0.8.4",
     "happy-dom": "21.0.4",
     "oxlint": "1.98.0",
